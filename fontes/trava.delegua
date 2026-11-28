@@ -1,4 +1,4 @@
-// O pacoteca.lock, que fixa a versão e o commit exatos de cada pacote instalado, incluindo
+// O pacoteca.trava, que fixa a versão e o commit exatos de cada pacote instalado, incluindo
 // dependências transitivas.
 //
 // Porte de interno/trava/trava.go do pacote-go. A serialização reproduz a do
@@ -16,7 +16,7 @@ classe ErroTrava herda Excecao {
 
 // Nome do arquivo de trava, gravado ao lado do pacoteca.jsonc.
 funcao nomeArquivoTrava(): texto {
-    retorna "pacoteca.lock"
+    retorna "pacoteca.trava"
 }
 
 // Versão do formato do arquivo de trava.
@@ -48,7 +48,7 @@ classe PacoteTravado {
     }
 }
 
-// Conteúdo do pacoteca.lock.
+// Conteúdo do pacoteca.trava.
 classe Trava {
     formato: inteiro
     // nome do pacote → PacoteTravado
@@ -167,7 +167,7 @@ funcao pacoteTravadoDeJson(objeto: texto): PacoteTravado {
     retorna pacote
 }
 
-// Interpreta o conteúdo de um pacoteca.lock; `caminho` só aparece nas mensagens de erro.
+// Interpreta o conteúdo de um pacoteca.trava; `caminho` só aparece nas mensagens de erro.
 funcao analisarTrava(conteudo: texto, caminho: texto): Trava {
     var json = importar("json")
     var objeto = json.textoParaJson(conteudo)

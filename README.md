@@ -1,6 +1,6 @@
 # pacote-delegua
 
-Ferramenta de linha de comando da Pacoteca, escrita em Delégua e compilada com o [delegua-llvm](https://github.com/DesignLiquido/delegua-llvm). Substitui o [pacote-go](https://github.com/DesignLiquido/pacote-go).
+Ferramenta de linha de comando da Pacoteca, escrita em Delégua e compilada com o [delegua-llvm](https://github.com/DesignLiquido/delegua-llvm). 
 
 ## Módulos
 
@@ -8,12 +8,12 @@ Ferramenta de linha de comando da Pacoteca, escrita em Delégua e compilada com 
 | --- | --- |
 | `fontes/pacote.delegua` | Ponto de entrada do programa `pacote` |
 | `fontes/cli.delegua` | Comandos `instalar`, `buscar`, `info`, `autenticar`, `publicar`, `sincronizar` e `publicar-versao`, com análise das opções e textos de ajuda |
-| `fontes/instalador.delegua` | Resolução e instalação em `pacotes/<realizacao>/<nome>`, `npm install` para pacotes com `pacoteNpm`, e gravação do `pacoteca.lock` |
+| `fontes/instalador.delegua` | Resolução e instalação em `pacotes/<realizacao>/<nome>`, `npm install` para pacotes com `pacoteNpm`, e gravação do `pacoteca.trava` |
 | `fontes/resolvedor.delegua` | Resolução de dependências transitivas |
 | `fontes/registro.delegua` | Cliente HTTP da pacoteca-api; o resolvedor pode usá-lo como fonte (`fonteDoRegistro`) |
 | `fontes/git.delegua` | Instalação a partir do repositório git, fixada em um commit |
 | `fontes/autenticacao.delegua` | Token em `~/.delegua/token` e retorno local do login pelo GitHub |
-| `fontes/trava.delegua` | Leitura e gravação do `pacoteca.lock` |
+| `fontes/trava.delegua` | Leitura e gravação do `pacoteca.trava` |
 | `fontes/modelos.delegua` | `pacoteca.jsonc` e respostas da pacoteca-api |
 | `fontes/semver.delegua` | Versões semânticas: análise, comparação e texto |
 | `fontes/restricao.delegua` | Restrições no estilo do npm (`^1.2`, `~1`, `>=1 <2`, `1.x`, `\|\|`) |

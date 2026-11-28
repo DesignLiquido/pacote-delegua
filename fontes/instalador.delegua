@@ -1,5 +1,5 @@
 // Resolução e instalação de pacotes Delégua: pacotes/<realizacao>/<nome>/, fixados no
-// pacoteca.lock.
+// pacoteca.trava.
 //
 // Porte de interno/instalador do pacote-go. O pacote-go troca o clone, o npm e a saída por
 // funções nos testes; aqui (sem despacho dinâmico de métodos) o Instalador tem um modo
@@ -31,7 +31,7 @@ funcao nomeManifesto(): texto {
 classe OpcoesInstalacao {
     // Restringe a instalação a uma realização (node, llvm, cgd). Vazio: todas.
     realizacao: texto
-    // Falha se o pacoteca.lock precisar mudar, em vez de atualizá-lo (para CI).
+    // Falha se o pacoteca.trava precisar mudar, em vez de atualizá-lo (para CI).
     congelado: lógico
     // Raiz do projeto. Vazio: diretório atual.
     diretorio: texto
@@ -169,7 +169,7 @@ classe Instalador {
     }
 
     // Instala as dependências declaradas no pacoteca.jsonc e as dependências delas,
-    // fixando o resultado no pacoteca.lock.
+    // fixando o resultado no pacoteca.trava.
     instalarDependencias() {
         se nao isto.temManifesto() {
             falhar ErroInstalacao(nomeManifesto() + " não encontrado no diretório atual")
@@ -187,7 +187,7 @@ classe Instalador {
     // "matematica@^1.2.0").
     //
     // Se houver pacoteca.jsonc, as demais dependências declaradas são resolvidas juntas,
-    // para que o pacoteca.lock continue completo e consistente. O pacoteca.jsonc não é
+    // para que o pacoteca.trava continue completo e consistente. O pacoteca.jsonc não é
     // alterado: se o pacote não estiver declarado, é exibida a linha a acrescentar em
     // "dependencias".
     instalarPacote(especificacao: texto) {
@@ -237,7 +237,7 @@ classe Instalador {
         }
     }
 
-    // Resolve as versões, instala cada pacote e grava o pacoteca.lock. `alvoDireto` é o
+    // Resolve as versões, instala cada pacote e grava o pacoteca.trava. `alvoDireto` é o
     // pacote pedido explicitamente na linha de comando ("" para nenhum).
     instalar(raiz: dicionário, alvoDireto: texto, gravar: lógico): Resultado {
         var caminhoTrava = isto.caminho(nomeArquivoTrava())

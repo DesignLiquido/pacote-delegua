@@ -119,10 +119,10 @@ v.verificar(cliInstalar.executar(["instalar", "--realizacao", "node"]) == 0, "in
 var entrada = arquivos.juntarCaminhos(arquivos.juntarCaminhos(arquivos.juntarCaminhos(arquivos.juntarCaminhos(projeto, "pacotes"), "node"), "saudacao"), "saudacao.delegua")
 v.verificar(arquivos.existe(entrada), "ponto de entrada instalado")
 v.verificar(nao arquivos.existe(arquivos.juntarCaminhos(arquivos.juntarCaminhos(projeto, "pacotes"), "llvm")), "--realizacao node não instala llvm")
-var trava = lerTrava(arquivos.juntarCaminhos(projeto, "pacoteca.lock"))
+var trava = lerTrava(arquivos.juntarCaminhos(projeto, "pacoteca.trava"))
 var saudacaoTravada: PacoteTravado = trava.obter("saudacao")
-v.igual(saudacaoTravada.versao + " " + saudacaoTravada.hashCommit, "1.0.0 " + hash, "pacoteca.lock")
-v.contem(cliInstalar.textoSaida, "pacoteca.lock atualizado.", "saída do instalador")
+v.igual(saudacaoTravada.versao + " " + saudacaoTravada.hashCommit, "1.0.0 " + hash, "pacoteca.trava")
+v.contem(cliInstalar.textoSaida, "pacoteca.trava atualizado.", "saída do instalador")
 
 // Segunda execução, congelada: nada muda.
 var cliCongelado = novaCli(url, projeto, pessoalSemToken)

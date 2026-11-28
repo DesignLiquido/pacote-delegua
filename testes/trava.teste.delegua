@@ -14,7 +14,7 @@ arquivos.remover(caminho)
 
 funcao mensagemAoAnalisar(conteudo: texto): texto {
     tente {
-        analisarTrava(conteudo, "pacoteca.lock")
+        analisarTrava(conteudo, "pacoteca.trava")
     } pegue (erro: ErroTrava) {
         retorna erro.mensagem
     }
@@ -56,7 +56,7 @@ v.verificar(relida.contem("outro"), "regravar substitui o arquivo existente")
 v.contem(mensagemAoAnalisar("{\"formato\": 99, \"pacotes\": {}}"), "formato 99", "formato desconhecido")
 
 // TestLerInvalido
-v.contem(mensagemAoAnalisar("{"), "erro ao analisar pacoteca.lock", "JSON inválido")
+v.contem(mensagemAoAnalisar("{"), "erro ao analisar pacoteca.trava", "JSON inválido")
 
 // Serialização idêntica à do Go (saída de trava.Serializar() no pacote-go).
 var referencia = Trava()
@@ -76,7 +76,7 @@ v.igual(serializarTrava(referencia), esperadoGo, "serialização igual à do Go"
 v.igual(serializarTrava(Trava()), "{\n  \"formato\": 1,\n  \"pacotes\": {}\n}\n", "trava vazia igual à do Go")
 
 // Ler o que o Go gravou e regravar dá o mesmo texto.
-v.igual(serializarTrava(analisarTrava(esperadoGo, "pacoteca.lock")), esperadoGo, "ida e volta")
+v.igual(serializarTrava(analisarTrava(esperadoGo, "pacoteca.trava")), esperadoGo, "ida e volta")
 
 arquivos.remover(caminho)
 arquivos.remover(diretorio)

@@ -94,7 +94,7 @@ v.igual(npmTransitivas.juntar("|"), "install @designliquido/delegua-json@1.1.0",
 var travaTransitivas = lerTrava(caminhoTrava(transitivas))
 var nomesTrava: texto[] = travaTransitivas.nomes()
 var textoTravado: PacoteTravado = travaTransitivas.obter("texto")
-v.verificar(nomesTrava.tamanho() == 3 e textoTravado.hashCommit == "hash-2.0.1", "pacoteca.lock gravado")
+v.verificar(nomesTrava.tamanho() == 3 e textoTravado.hashCommit == "hash-2.0.1", "pacoteca.trava gravado")
 
 // TestInstalarComRealizacao
 var soLlvm = novoInstaladorTeste("realizacao", fonteExemplo("verificado"), "llvm", "{\"nome\": \"app\", \"dependencias\": {\"web\": \"^1.0.0\"}}")
@@ -137,7 +137,7 @@ var semManifesto = novoInstaladorTeste("sem-manifesto", fonteExemplo("verificado
 semManifesto.instalarPacote("texto@~2.0.0")
 var clonesSem: texto[] = semManifesto.clones
 v.igual(clonesSem.juntar("|"), "pacotes/node/texto v2.0.1@hash-2.0.1", "clone sem manifesto")
-v.verificar(nao arquivos.existe(caminhoTrava(semManifesto)), "sem pacoteca.jsonc, o pacoteca.lock não é gravado")
+v.verificar(nao arquivos.existe(caminhoTrava(semManifesto)), "sem pacoteca.jsonc, o pacoteca.trava não é gravado")
 v.contem(semManifesto.textoSaida, "\"texto\": \"^2.0.1\"", "sugestão de dependência sem manifesto")
 
 // TestInstalarPacoteNaoDeclaradoSugereLinha

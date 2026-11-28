@@ -163,7 +163,7 @@ classe Resultado {
         retorna ordenados
     }
 
-    // Converte o resultado em um pacoteca.lock.
+    // Converte o resultado em um pacoteca.trava.
     paraTrava(): Trava {
         var trava = Trava()
         var nomes: texto[] = isto.nomes()
@@ -226,7 +226,7 @@ funcao versaoSatisfaz(restricao: Restricao, versao: texto): lógico {
     retorna falso
 }
 
-// A maior versão publicada que atende à restrição, preferindo a fixada no pacoteca.lock.
+// A maior versão publicada que atende à restrição, preferindo a fixada no pacoteca.trava.
 // Versões suspensas nunca são escolhidas.
 funcao escolherVersao(nome: texto, versoes: VersaoRegistro[], restricao: Restricao, travado: Trava): VersaoRegistro {
     var candidatas: VersaoRegistro[] = []
@@ -245,7 +245,7 @@ funcao escolherVersao(nome: texto, versoes: VersaoRegistro[], restricao: Restric
         }
     }
 
-    // Uma versão fixada no pacoteca.lock deve continuar com o mesmo commit no registro.
+    // Uma versão fixada no pacoteca.trava deve continuar com o mesmo commit no registro.
     var versaoTravada = ""
     se travado.contem(nome) {
         var travada: PacoteTravado = travado.obter(nome)
@@ -307,7 +307,7 @@ funcao pacoteTravadoDe(escolhida: VersaoRegistro, pacote: PacoteRegistro): Pacot
 // (nome → restrição).
 //
 // Para cada pacote, escolhe a maior versão publicada que atende à restrição, preferindo a
-// versão fixada em `travado` (o pacoteca.lock) quando ela ainda atende. Como cada pacote é
+// versão fixada em `travado` (o pacoteca.trava) quando ela ainda atende. Como cada pacote é
 // instalado em um único diretório, uma restrição posterior que não aceite a versão já
 // escolhida resulta em ErroConflito.
 //
