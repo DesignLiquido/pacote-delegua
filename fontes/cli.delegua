@@ -1,4 +1,4 @@
-// Comandos da linha de comando: iniciar, instalar, buscar, info, autenticar, publicar, sincronizar e
+// Comandos da linha de comando: iniciar, instalar, executar, buscar, info, autenticar, publicar, sincronizar e
 // publicar-versao.
 //
 // Porte de interno/comandos do pacote-go, que usa a biblioteca cobra. Aqui as opções são
@@ -12,6 +12,7 @@ importar { novoManifesto, gravarManifesto, ehNomeManifestoValido } de "./manifes
 importar { ClienteRegistro } de "./registro"
 importar { FonteRegistro } de "./resolvedor"
 importar { Instalador, OpcoesInstalacao } de "./instalador"
+importar { Executavel, encontrarProjeto, listarExecutaveis, encontrarExecutavel, executarComandoInstalado, interpretadorPadrao } de "./executaveis"
 importar { salvarToken, carregarToken, RetornoAutenticacao, abrirNavegador } de "./autenticacao"
 
 classe ErroCli herda Excecao {
@@ -30,7 +31,7 @@ funcao urlApiPadrao(): texto {
 funcao larguraTexto(valor: texto): inteiro {
     var rede = importar("rede")
     var codificado: texto = rede.codificarComponenteUrl(valor)
-    var largura = 0
+    var largura: inteiro = 0
     var i = 0
     enquanto i < codificado.tamanho() {
         var caractere: texto = codificado[i]
@@ -127,6 +128,9 @@ funcao opcoesDoComando(comando: texto): texto[] {
     se comando == "instalar" {
         retorna ["realizacao:r:s", "congelado::n"]
     }
+    se comando == "executar" {
+        retorna ["diretorio:d:s"]
+    }
     se comando == "buscar" {
         retorna ["realizacao:r:s"]
     }
@@ -160,58 +164,63 @@ funcao analisarArgumentos(comando: texto, argumentos: texto[]): ArgumentosComand
     enquanto i < argumentos.tamanho() {
         var argumento: texto = argumentos[i]
         i = i + 1
-        se argumento == "--help" ou argumento == "-h" {
-            resultado.pedeAjuda = verdadeiro
+        se comando == "executar" e resultado.posicionais.tamanho() > 0 {
+            // Depois do nome do comando, tudo é repassado a ele.
+            resultado.posicionais.adicionar(argumento)
         } senao {
-            se argumento == "--" {
-                enquanto i < argumentos.tamanho() {
-                    var restante: texto = argumentos[i]
-                    resultado.posicionais.adicionar(restante)
-                    i = i + 1
-                }
+            se argumento == "--help" ou argumento == "-h" {
+                resultado.pedeAjuda = verdadeiro
             } senao {
-                se argumento.comecaCom("-") e argumento.tamanho() > 1 {
-                    var curta: lógico = nao argumento.comecaCom("--")
-                    var nome = ""
-                    se curta {
-                        nome = argumento.subtexto(1, argumento.tamanho())
-                    } senao {
-                        nome = argumento.subtexto(2, argumento.tamanho())
-                    }
-                    var valorEmbutido = ""
-                    var temValorEmbutido = falso
-                    var posicaoIgual: inteiro = nome.encontrar("=")
-                    se posicaoIgual >= 0 {
-                        valorEmbutido = nome.subtexto(posicaoIgual + 1, nome.tamanho())
-                        nome = nome.subtexto(0, posicaoIgual)
-                        temValorEmbutido = verdadeiro
-                    }
-                    var especificacao = especificacaoOpcao(comando, nome, curta)
-                    se especificacao == "" {
-                        falhar ErroCli("opção desconhecida: " + argumento)
-                    }
-                    var partes: texto[] = especificacao.dividir(":")
-                    var longo: texto = partes[0]
-                    var tipoValor: texto = partes[2]
-                    se tipoValor == "s" {
-                        se temValorEmbutido {
-                            resultado.opcoes[longo] = valorEmbutido
-                        } senao {
-                            se i >= argumentos.tamanho() {
-                                falhar ErroCli("a opção " + argumento + " precisa de um valor")
-                            }
-                            var valor: texto = argumentos[i]
-                            resultado.opcoes[longo] = valor
-                            i = i + 1
-                        }
-                    } senao {
-                        se temValorEmbutido {
-                            falhar ErroCli("a opção " + argumento + " não recebe valor")
-                        }
-                        resultado.opcoes[longo] = "verdadeiro"
+                se argumento == "--" {
+                    enquanto i < argumentos.tamanho() {
+                        var restante: texto = argumentos[i]
+                        resultado.posicionais.adicionar(restante)
+                        i = i + 1
                     }
                 } senao {
-                    resultado.posicionais.adicionar(argumento)
+                    se argumento.comecaCom("-") e argumento.tamanho() > 1 {
+                        var curta: lógico = nao argumento.comecaCom("--")
+                        var nome = ""
+                        se curta {
+                            nome = argumento.subtexto(1, argumento.tamanho())
+                        } senao {
+                            nome = argumento.subtexto(2, argumento.tamanho())
+                        }
+                        var valorEmbutido = ""
+                        var temValorEmbutido = falso
+                        var posicaoIgual: inteiro = nome.encontrar("=")
+                        se posicaoIgual >= 0 {
+                            valorEmbutido = nome.subtexto(posicaoIgual + 1, nome.tamanho())
+                            nome = nome.subtexto(0, posicaoIgual)
+                            temValorEmbutido = verdadeiro
+                        }
+                        var especificacao = especificacaoOpcao(comando, nome, curta)
+                        se especificacao == "" {
+                            falhar ErroCli("opção desconhecida: " + argumento)
+                        }
+                        var partes: texto[] = especificacao.dividir(":")
+                        var longo: texto = partes[0]
+                        var tipoValor: texto = partes[2]
+                        se tipoValor == "s" {
+                            se temValorEmbutido {
+                                resultado.opcoes[longo] = valorEmbutido
+                            } senao {
+                                se i >= argumentos.tamanho() {
+                                    falhar ErroCli("a opção " + argumento + " precisa de um valor")
+                                }
+                                var valor: texto = argumentos[i]
+                                resultado.opcoes[longo] = valor
+                                i = i + 1
+                            }
+                        } senao {
+                            se temValorEmbutido {
+                                falhar ErroCli("a opção " + argumento + " não recebe valor")
+                            }
+                            resultado.opcoes[longo] = "verdadeiro"
+                        }
+                    } senao {
+                        resultado.posicionais.adicionar(argumento)
+                    }
                 }
             }
         }
@@ -220,7 +229,7 @@ funcao analisarArgumentos(comando: texto, argumentos: texto[]): ArgumentosComand
 }
 
 funcao ajudaGeral(): texto {
-    retorna "pacote é o cliente oficial do registro de pacotes Delégua.\n\nPermite instalar, buscar, publicar e gerenciar pacotes para todas as\nrealizações da linguagem: node, llvm e cgd.\n\nUso:\n  pacote <comando> [argumentos] [opções]\n\nComandos:\n  iniciar          Cria um pacoteca.jsonc no diretório atual\n  instalar         Instala pacotes Delégua\n  buscar           Busca pacotes no registro\n  info             Exibe informações detalhadas de um pacote\n  autenticar       Autentica com o GitHub para operações de publicação\n  publicar         Registra um repositório GitHub como pacote Delégua\n  sincronizar      Re-busca o pacoteca.jsonc e atualiza os metadados no registro\n  publicar-versao  Publica uma versão do pacote a partir de uma tag do repositório\n\nUse \"pacote <comando> --help\" para mais informações sobre um comando."
+    retorna "pacote é o cliente oficial do registro de pacotes Delégua.\n\nPermite instalar, buscar, publicar e gerenciar pacotes para todas as\nrealizações da linguagem: node, llvm e cgd.\n\nUso:\n  pacote <comando> [argumentos] [opções]\n\nComandos:\n  iniciar          Cria um pacoteca.jsonc no diretório atual\n  instalar         Instala pacotes Delégua\n  executar         Executa um comando de um pacote instalado\n  buscar           Busca pacotes no registro\n  info             Exibe informações detalhadas de um pacote\n  autenticar       Autentica com o GitHub para operações de publicação\n  publicar         Registra um repositório GitHub como pacote Delégua\n  sincronizar      Re-busca o pacoteca.jsonc e atualiza os metadados no registro\n  publicar-versao  Publica uma versão do pacote a partir de uma tag do repositório\n\nUse \"pacote <comando> --help\" para mais informações sobre um comando."
 }
 
 funcao ajudaComando(comando: texto): texto {
@@ -229,6 +238,9 @@ funcao ajudaComando(comando: texto): texto {
     }
     se comando == "instalar" {
         retorna "Instala pacotes Delégua a partir do registro.\n\nSem argumentos, instala as dependências declaradas no pacoteca.jsonc local e as\ndependências delas. Com o nome de um pacote, instala aquele pacote (e as dependências\ndele), opcionalmente com uma restrição de versão, e o acrescenta às dependências do\npacoteca.jsonc.\n\nAs versões escolhidas, com o commit exato de cada uma, ficam no pacoteca.trava.\nInstalações seguintes reutilizam essas versões enquanto elas atenderem ao pacoteca.jsonc.\nVersione o pacoteca.trava junto com o projeto.\n\nRestrições aceitas: 1.2.3, ^1.2.0, ~1.2.0, >=1.0.0 <2.0.0, 1.x, *, ^1.0.0 || ^2.0.0\n\nNo lugar da restrição, uma dependência pode indicar de onde o pacote vem:\n  local://caminho/do/pacote               diretório local (relativo à raiz do projeto)\n  github://dono/repositorio[#referencia]  GitHub; referencia é uma tag, ramo ou commit\n\nUso:\n  pacote instalar [nome[@restricao]] [opções]\n\nOpções:\n  -r, --realizacao <nome>  realização alvo: node, llvm ou cgd (padrão: todas suportadas por cada pacote)\n      --congelado          falha se o pacoteca.trava precisar mudar, em vez de atualizá-lo\n\nExemplos:\n  pacote instalar\n  pacote instalar matematica\n  pacote instalar matematica@^1.2.0\n  pacote instalar matematica --realizacao llvm\n  pacote instalar liquido@github://DesignLiquido/liquido-delegua\n  pacote instalar --congelado          # em CI: falha se o pacoteca.trava precisar mudar"
+    }
+    se comando == "executar" {
+        retorna "Executa um comando de um pacote instalado em pacotes/.\n\nSem argumentos, lista os comandos disponíveis. Os argumentos depois do nome do comando\nsão repassados a ele.\n\nO comando roda no diretório atual, com o interpretador da variável PACOTE_INTERPRETADOR;\nsem ela, com o deldel, se estiver no PATH, e senão com o delegua.\n\nUso:\n  pacote executar [opções] [comando] [argumentos]\n\nOpções:\n  -d, --diretorio <caminho>  projeto onde procurar os pacotes (padrão: diretório atual e seus pais)\n\nExemplos:\n  pacote executar\n  pacote executar liquido servir"
     }
     se comando == "buscar" {
         retorna "Lista pacotes disponíveis no registro pacoteca.\n\nSem argumentos, lista todos os pacotes. Com --realizacao, filtra por realização.\n\nUso:\n  pacote buscar [opções]\n\nOpções:\n  -r, --realizacao <nome>  filtrar por realização: node, llvm ou cgd\n\nExemplos:\n  pacote buscar\n  pacote buscar --realizacao node\n  pacote buscar --realizacao llvm"
@@ -249,7 +261,7 @@ funcao ajudaComando(comando: texto): texto {
 }
 
 funcao ehComando(nome: texto): lógico {
-    var comandos: texto[] = ["iniciar", "instalar", "buscar", "info", "autenticar", "publicar", "sincronizar", "publicar-versao"]
+    var comandos: texto[] = ["iniciar", "instalar", "executar", "buscar", "info", "autenticar", "publicar", "sincronizar", "publicar-versao"]
     para cada comando em comandos {
         se comando == nome {
             retorna verdadeiro
@@ -273,6 +285,8 @@ classe Cli {
     gitSilencioso: lógico
     // Tempo máximo de espera pelo retorno do login, em milissegundos.
     limiteAutenticacaoMs: inteiro
+    // Código de saída do comando iniciado por `executar`.
+    codigoExecutado: inteiro
 
     // Toda a saída padrão e de erro; `imprimir` também a escreve no terminal.
     textoSaida: texto
@@ -285,6 +299,7 @@ classe Cli {
         isto.pessoal = pessoal
         isto.gitSilencioso = falso
         isto.limiteAutenticacaoMs = 120000
+        isto.codigoExecutado = 0
         isto.textoSaida = ""
         isto.textoErros = ""
         isto.imprimir = verdadeiro
@@ -336,6 +351,7 @@ classe Cli {
             restantes.adicionar(argumento)
         }
 
+        isto.codigoExecutado = 0
         tente {
             var analisados = analisarArgumentos(comando, restantes)
             se analisados.pedeAjuda {
@@ -347,7 +363,7 @@ classe Cli {
             isto.erro("Erro: " + erro.mensagem)
             retorna 1
         }
-        retorna 0
+        retorna isto.codigoExecutado
     }
 
     exigirPosicionais(argumentos: ArgumentosComando, minimo: inteiro, maximo: inteiro) {
@@ -370,6 +386,10 @@ classe Cli {
         se comando == "instalar" {
             isto.exigirPosicionais(argumentos, 0, 1)
             isto.instalar(argumentos)
+            retorna
+        }
+        se comando == "executar" {
+            isto.executarInstalado(argumentos)
             retorna
         }
         se comando == "buscar" {
@@ -446,6 +466,46 @@ classe Cli {
             // A saída do instalador faz parte da saída do comando.
             isto.textoSaida = isto.textoSaida + instalador.textoSaida
         }
+    }
+
+    executarInstalado(argumentos: ArgumentosComando) {
+        var arquivos = importar("arquivos")
+        var inicio: texto = argumentos.valor("diretorio")
+        se inicio == "" {
+            inicio = isto.diretorio
+        }
+        se inicio == "" {
+            inicio = arquivos.diretorioAtual()
+        }
+        var projeto: texto = encontrarProjeto(inicio)
+        se projeto == "" {
+            falhar ErroCli("nenhum diretório pacotes/ encontrado; instale os pacotes com \"pacote instalar\"")
+        }
+        var interpretador: texto = interpretadorPadrao()
+        var executaveis: Executavel[] = listarExecutaveis(projeto, interpretador)
+
+        var posicionais: texto[] = argumentos.posicionais
+        se posicionais.tamanho() == 0 {
+            se executaveis.tamanho() == 0 {
+                isto.saida("Nenhum pacote instalado oferece comandos.")
+                retorna
+            }
+            isto.saida("Comandos disponíveis:")
+            para cada executavel em executaveis {
+                isto.saida("  " + preencher(executavel.comando, 20) + " (" + executavel.pacote + ")")
+            }
+            retorna
+        }
+
+        var comando: texto = posicionais[0]
+        var repassados: texto[] = []
+        para (var i = 1; i < posicionais.tamanho(); i = i + 1) {
+            var argumento: texto = posicionais[i]
+            se nao (i == 1 e argumento == "--") {
+                repassados.adicionar(argumento)
+            }
+        }
+        isto.codigoExecutado = executarComandoInstalado(encontrarExecutavel(executaveis, comando), interpretador, repassados)
     }
 
     buscar(realizacao: texto) {

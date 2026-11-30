@@ -7,13 +7,14 @@ Ferramenta de linha de comando da Pacoteca, escrita em Delégua e compilada com 
 | Arquivo | Conteúdo |
 | --- | --- |
 | `fontes/pacote.delegua` | Ponto de entrada do programa `pacote` |
-| `fontes/cli.delegua` | Comandos `iniciar`, `instalar`, `buscar`, `info`, `autenticar`, `publicar`, `sincronizar` e `publicar-versao`, com análise das opções e textos de ajuda |
+| `fontes/cli.delegua` | Comandos `iniciar`, `instalar`, `executar`, `buscar`, `info`, `autenticar`, `publicar`, `sincronizar` e `publicar-versao`, com análise das opções e textos de ajuda |
 | `fontes/instalador.delegua` | Resolução e instalação em `pacotes/<realizacao>/<nome>`, `npm install` para pacotes com `pacoteNpm`, e gravação do `pacoteca.trava` |
 | `fontes/resolvedor.delegua` | Resolução de dependências transitivas |
 | `fontes/registro.delegua` | Cliente HTTP da pacoteca-api; o resolvedor pode usá-lo como fonte (`fonteDoRegistro`) |
 | `fontes/git.delegua` | Instalação a partir do repositório git, fixada em um commit, e cópia de diretórios locais |
 | `fontes/origem.delegua` | Dependências com origem: `local://` e `github://` |
 | `fontes/manifesto.delegua` | Criação e edição do `pacoteca.jsonc`, preservando comentários e formatação |
+| `fontes/executaveis.delegua` | Comandos oferecidos pelos pacotes instalados (`"executaveis"`) |
 | `fontes/autenticacao.delegua` | Token em `~/.delegua/token` e retorno local do login pelo GitHub |
 | `fontes/trava.delegua` | Leitura e gravação do `pacoteca.trava` |
 | `fontes/modelos.delegua` | `pacoteca.jsonc` e respostas da pacoteca-api |
@@ -29,6 +30,18 @@ pacote instalar liquido@github://DesignLiquido/liquido-delegua
 ```
 
 `iniciar` cria o `pacoteca.jsonc`, e `instalar <pacote>` acrescenta o pacote a `"dependencias"`.
+
+## Comandos dos pacotes
+
+Um pacote declara comandos no `pacoteca.jsonc`, com o programa Delégua de cada um (relativo à raiz do pacote):
+
+```jsonc
+"executaveis": { "liquido": "fontes/ilc.delegua" }
+```
+
+Depois de instalado, `pacote executar liquido servir` roda o comando no diretório atual, e `pacote executar` lista os disponíveis. `pacote instalar` também grava atalhos em `pacotes/.bin` (`pacotes/.bin/liquido servir`), que precisam do `pacote` no PATH.
+
+O interpretador é o da variável `PACOTE_INTERPRETADOR`; sem ela, o `deldel`, se estiver no PATH, e senão o `delegua`. Se dois pacotes oferecem o mesmo comando, vale o do pacote com o nome do comando; sem ele, é um erro.
 
 ## Origem das dependências
 

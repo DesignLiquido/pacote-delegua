@@ -52,6 +52,8 @@ classe PacotecaJsonc {
     // nome do pacote → restrição de versão ou origem (veja origem.delegua)
     dependencias: dicionário
     simbolos: Simbolo[]
+    // comando → programa (veja executaveis.delegua)
+    executaveis: dicionário
     pontoDeEntrada: texto
     pacoteNpm: texto
 
@@ -62,6 +64,7 @@ classe PacotecaJsonc {
         isto.realizacoes = []
         isto.dependencias = {}
         isto.simbolos = []
+        isto.executaveis = {}
         isto.pontoDeEntrada = ""
         isto.pacoteNpm = ""
     }
@@ -176,6 +179,7 @@ funcao lerPacotecaJsonc(conteudo: texto): PacotecaJsonc {
     lerListaTexto(objeto, "realizacoes", pacoteca.realizacoes)
     lerDicionarioTexto(objeto, "dependencias", pacoteca.dependencias)
     lerSimbolos(objeto, pacoteca)
+    lerDicionarioTexto(objeto, "executaveis", pacoteca.executaveis)
     pacoteca.pontoDeEntrada = campoTexto(objeto, "pontoDeEntrada")
     pacoteca.pacoteNpm = campoTexto(objeto, "pacoteNpm")
     retorna pacoteca

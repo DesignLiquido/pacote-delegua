@@ -1,0 +1,224 @@
+// Comandos oferecidos pelos pacotes instalados (`pacote executar`). Um pacote os declara no
+// pacoteca.jsonc, com o programa Delégua de cada um, relativo à raiz do pacote:
+//
+//   "executaveis": { "liquido": "fontes/ilc.delegua" }
+
+importar { PacotecaJsonc, lerPacotecaJsonc, nomeManifesto } de "./modelos"
+importar { ErroJsonc } de "./jsonc"
+importar { caminhoEhAbsoluto, normalizarCaminho } de "./origem"
+importar { ehNomeManifestoValido } de "./manifesto"
+
+classe ErroExecutavel herda Excecao {
+    construtor(mensagem: texto) {
+        super.construtor(mensagem)
+    }
+}
+
+// Onde ficam os atalhos dos comandos, dentro do diretório de pacotes.
+funcao diretorioAtalhos(): texto {
+    retorna ".bin"
+}
+
+classe Executavel {
+    comando: texto
+    pacote: texto
+    // Caminho absoluto do programa.
+    programa: texto
+
+    construtor(comando: texto, pacote: texto, programa: texto) {
+        isto.comando = comando
+        isto.pacote = pacote
+        isto.programa = programa
+    }
+}
+
+// Programa de um comando: um arquivo .delegua dentro do pacote.
+funcao ehProgramaValido(programa: texto): lógico {
+    var normalizado: texto = normalizarCaminho(programa)
+    se caminhoEhAbsoluto(normalizado) ou normalizado == ".." ou normalizado.comecaCom("../") {
+        retorna falso
+    }
+    retorna normalizado.terminaCom(".delegua")
+}
+
+// Diretório que contém `pacotes/`, a partir de `inicio` e subindo até a raiz ("" se não há).
+funcao encontrarProjeto(inicio: texto): texto {
+    var arquivos = importar("arquivos")
+    var atual: texto = arquivos.caminhoAbsoluto(inicio)
+    var anterior = ""
+    enquanto atual != anterior {
+        se arquivos.existe(arquivos.juntarCaminhos(atual, "pacotes")) {
+            retorna atual
+        }
+        anterior = atual
+        atual = arquivos.diretorioPai(atual)
+    }
+    retorna ""
+}
+
+// Comandos dos pacotes instalados para uma realização, acrescentados a `destino`. Declarações
+// inválidas são ignoradas.
+funcao lerExecutaveis(projeto: texto, realizacao: texto, destino: Executavel[]) {
+    var arquivos = importar("arquivos")
+    var base: texto = arquivos.juntarCaminhos(arquivos.juntarCaminhos(projeto, "pacotes"), realizacao)
+    se nao arquivos.existe(base) {
+        retorna
+    }
+    var nomes: texto[] = arquivos.listarDiretorio(base)
+    para cada nome em nomes {
+        var diretorio: texto = arquivos.juntarCaminhos(base, nome)
+        var caminhoManifesto: texto = arquivos.juntarCaminhos(diretorio, nomeManifesto())
+        // Diretórios que começam com "." são instalações temporárias.
+        se nao nome.comecaCom(".") e arquivos.existe(caminhoManifesto) {
+            var manifesto = PacotecaJsonc()
+            var conteudo: texto = arquivos.lerTexto(caminhoManifesto)
+            tente {
+                manifesto = lerPacotecaJsonc(conteudo)
+            } pegue (erro: ErroJsonc) {
+                manifesto = PacotecaJsonc()
+            }
+            var comandos: texto[] = manifesto.executaveis.chaves()
+            var ordenados: texto[] = comandos.ordenar()
+            para cada comando em ordenados {
+                var programa: texto = manifesto.executaveis[comando]
+                se ehNomeManifestoValido(comando) e ehProgramaValido(programa) {
+                    destino.adicionar(Executavel(comando, nome, arquivos.juntarCaminhos(diretorio, normalizarCaminho(programa))))
+                }
+            }
+        }
+    }
+}
+
+// Indica se o interpretador procura pacotes em pacotes/llvm antes de pacotes/node.
+funcao prefereLlvm(interpretador: texto): lógico {
+    var arquivos = importar("arquivos")
+    var nome: texto = arquivos.nomeBase(interpretador)
+    retorna nome.comecaCom("deldel")
+}
+
+// Comandos instalados, uma vez por pacote, da realização que o interpretador usa.
+funcao listarExecutaveis(projeto: texto, interpretador: texto): Executavel[] {
+    var todos: Executavel[] = []
+    se prefereLlvm(interpretador) {
+        lerExecutaveis(projeto, "llvm", todos)
+        lerExecutaveis(projeto, "node", todos)
+    } senao {
+        lerExecutaveis(projeto, "node", todos)
+        lerExecutaveis(projeto, "llvm", todos)
+    }
+    var vistos: dicionário = {}
+    var unicos: Executavel[] = []
+    para cada executavel em todos {
+        var chave = executavel.comando + " " + executavel.pacote
+        se nao vistos.contem(chave) {
+            vistos[chave] = "sim"
+            unicos.adicionar(executavel)
+        }
+    }
+    retorna unicos
+}
+
+// O executável de um comando. Se mais de um pacote o oferece, vale o que tem o mesmo nome do
+// comando; sem ele, é um erro.
+funcao encontrarExecutavel(executaveis: Executavel[], comando: texto): Executavel {
+    var pacotes: texto[] = []
+    var encontrado = Executavel("", "", "")
+    para cada executavel em executaveis {
+        se executavel.comando == comando {
+            se executavel.pacote == comando {
+                retorna executavel
+            }
+            pacotes.adicionar(executavel.pacote)
+            encontrado = executavel
+        }
+    }
+    se pacotes.tamanho() == 0 {
+        falhar ErroExecutavel("nenhum pacote instalado oferece o comando '" + comando + "'")
+    }
+    se pacotes.tamanho() > 1 {
+        falhar ErroExecutavel("o comando '" + comando + "' é oferecido por mais de um pacote: " + pacotes.juntar(", "))
+    }
+    retorna encontrado
+}
+
+// Caminho de um executável no PATH, ou "".
+funcao encontrarNoPath(nome: texto): texto {
+    var arquivos = importar("arquivos")
+    var processo = importar("processo")
+    var caminhos = processo.variavelAmbiente("PATH")
+    se caminhos == nulo {
+        retorna ""
+    }
+    var separador = ":"
+    var arquivo = nome
+    se processo.sistemaOperacional() == "windows" {
+        separador = ";"
+        arquivo = nome + ".exe"
+    }
+    var lista: texto = caminhos
+    var diretorios: texto[] = lista.dividir(separador)
+    para cada diretorio em diretorios {
+        se diretorio != "" {
+            var candidato: texto = arquivos.juntarCaminhos(diretorio, arquivo)
+            se arquivos.existe(candidato) {
+                retorna candidato
+            }
+        }
+    }
+    retorna ""
+}
+
+// Interpretador dos comandos: a variável PACOTE_INTERPRETADOR; sem ela, o `deldel`, se estiver
+// no PATH; senão, o `delegua`.
+funcao interpretadorPadrao(): texto {
+    var processo = importar("processo")
+    var configurado = processo.variavelAmbiente("PACOTE_INTERPRETADOR")
+    se configurado != nulo e configurado != "" {
+        var escolhido: texto = configurado
+        retorna escolhido
+    }
+    var deldel: texto = encontrarNoPath("deldel")
+    se deldel != "" {
+        retorna deldel
+    }
+    retorna "delegua"
+}
+
+// Executa um comando no diretório atual e devolve o código de saída.
+funcao executarComandoInstalado(executavel: Executavel, interpretador: texto, argumentos: texto[]): inteiro {
+    var arquivos = importar("arquivos")
+    var processo = importar("processo")
+    se nao arquivos.existe(executavel.programa) {
+        falhar ErroExecutavel("o programa do comando '" + executavel.comando + "' não existe: " + executavel.programa)
+    }
+    var completos: texto[] = [executavel.programa, "--"]
+    para cada argumento em argumentos {
+        completos.adicionar(argumento)
+    }
+    var codigo: inteiro = processo.executar(interpretador, completos, "")
+    se codigo < 0 {
+        falhar ErroExecutavel("não foi possível executar o interpretador '" + interpretador + "' (instale o deldel ou o delegua, ou defina PACOTE_INTERPRETADOR)")
+    }
+    retorna codigo
+}
+
+// Grava os atalhos dos comandos em pacotes/.bin (um para o sh e um para o cmd.exe). Eles
+// chamam `pacote executar`, que precisa estar no PATH.
+funcao gravarAtalhos(projeto: texto) {
+    var arquivos = importar("arquivos")
+    var executaveis: Executavel[] = listarExecutaveis(projeto, "")
+    se executaveis.tamanho() == 0 {
+        retorna
+    }
+    var diretorio: texto = arquivos.juntarCaminhos(arquivos.juntarCaminhos(projeto, "pacotes"), diretorioAtalhos())
+    arquivos.criarDiretorio(diretorio)
+    para cada executavel em executaveis {
+        var caminho: texto = arquivos.juntarCaminhos(diretorio, executavel.comando)
+        var conteudoSh = "#!/usr/bin/env sh\nexec pacote executar --diretorio \"$(cd \"$(dirname \"$0\")/../..\" && pwd)\" " + executavel.comando + " -- \"$@\"\n"
+        var conteudoCmd = "@pacote executar --diretorio \"%~dp0..\\..\" " + executavel.comando + " -- %*\r\n"
+        arquivos.escreverTexto(caminho, conteudoSh)
+        // rwxr-xr-x
+        arquivos.definirPermissoes(caminho, 493)
+        arquivos.escreverTexto(caminho + ".cmd", conteudoCmd)
+    }
+}

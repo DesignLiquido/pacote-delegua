@@ -7,6 +7,7 @@
 
 importar { PacotecaJsonc, lerPacotecaJsonc, nomeManifesto } de "./modelos"
 importar { ErroJsonc } de "./jsonc"
+importar { gravarAtalhos } de "./executaveis"
 importar { definirDependencia, gravarManifesto, ErroManifesto } de "./manifesto"
 importar { Trava, PacoteTravado, lerTrava, gravarTrava, travasIguais, nomeArquivoTrava } de "./trava"
 importar { Fonte, Resultado, Resolvido, resolver, abreviar } de "./resolvedor"
@@ -281,6 +282,9 @@ classe Instalador {
             isto.instalarResolvido(resultado.obter(nome), nome == alvoDireto)
         }
 
+        se nao isto.simulado {
+            gravarAtalhos(isto.opcoes.diretorio)
+        }
         se gravar e nao travaEmDia {
             gravarTrava(novaTrava, caminhoTrava)
             isto.saida(nomeArquivoTrava() + " atualizado.")
