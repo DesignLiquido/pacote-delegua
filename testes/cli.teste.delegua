@@ -135,6 +135,27 @@ v.verificar(cliSemVersao.executar(["instalar", "saudacao@^2.0.0"]) == 1, "restri
 v.contem(cliSemVersao.textoErros, "nenhuma versão publicada", "mensagem de restrição sem versão")
 v.contem(cliSemVersao.textoErros, "Erro: ", "erro com prefixo")
 
+// iniciar e instalar num projeto novo: a dependência vai para o pacoteca.jsonc.
+var projetoNovo = diretorioTeste("projeto-novo")
+var manifestoNovo = arquivos.juntarCaminhos(projetoNovo, "pacoteca.jsonc")
+var cliIniciar = novaCli(url, projetoNovo, pessoalSemToken)
+v.verificar(cliIniciar.executar(["iniciar"]) == 0, "iniciar: " + cliIniciar.textoErros)
+v.contem(cliIniciar.textoSaida, "criado para 'projeto-novo'", "nome do diretório")
+v.verificar(cliIniciar.executar(["iniciar"]) == 1, "iniciar duas vezes falha")
+v.contem(cliIniciar.textoErros, "já existe", "mensagem de manifesto existente")
+v.verificar(cliIniciar.executar(["instalar", "saudacao", "-r", "node"]) == 0, "instalar no projeto novo: " + cliIniciar.textoErros)
+v.contem(cliIniciar.textoSaida, "pacoteca.jsonc atualizado: \"saudacao\": \"^1.0.0\"", "manifesto atualizado")
+var textoNovo: texto = arquivos.lerTexto(manifestoNovo)
+v.contem(textoNovo, "\"dependencias\": {\n    \"saudacao\": \"^1.0.0\"\n  }", "dependência gravada")
+v.verificar(cliIniciar.executar(["instalar", "-r", "node", "--congelado"]) == 0, "trava em dia com o manifesto atualizado: " + cliIniciar.textoErros)
+v.verificar(cliIniciar.executar(["instalar", "saudacao@1.0.0", "-r", "node", "--congelado"]) == 0, "instalar congelado: " + cliIniciar.textoErros)
+var textoCongelado: texto = arquivos.lerTexto(manifestoNovo)
+v.igual(textoCongelado, textoNovo, "--congelado não altera o pacoteca.jsonc")
+var cliNome = novaCli(url, diretorioTeste("com-nome"), pessoalSemToken)
+v.verificar(cliNome.executar(["iniciar", "--nome", "a b"]) == 1, "nome inválido falha")
+v.contem(cliNome.textoErros, "nome inválido", "mensagem de nome inválido")
+v.verificar(cliNome.executar(["iniciar", "-n", "outro"]) == 0, "iniciar com nome")
+
 // TestPublicarVersaoUsaNomeDoManifesto
 var pessoalToken = pessoalComToken("pessoal-token", "token-teste")
 var projetoPublicar = diretorioTeste("publicar")

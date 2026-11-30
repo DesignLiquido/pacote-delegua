@@ -7,18 +7,28 @@ Ferramenta de linha de comando da Pacoteca, escrita em Delégua e compilada com 
 | Arquivo | Conteúdo |
 | --- | --- |
 | `fontes/pacote.delegua` | Ponto de entrada do programa `pacote` |
-| `fontes/cli.delegua` | Comandos `instalar`, `buscar`, `info`, `autenticar`, `publicar`, `sincronizar` e `publicar-versao`, com análise das opções e textos de ajuda |
+| `fontes/cli.delegua` | Comandos `iniciar`, `instalar`, `buscar`, `info`, `autenticar`, `publicar`, `sincronizar` e `publicar-versao`, com análise das opções e textos de ajuda |
 | `fontes/instalador.delegua` | Resolução e instalação em `pacotes/<realizacao>/<nome>`, `npm install` para pacotes com `pacoteNpm`, e gravação do `pacoteca.trava` |
 | `fontes/resolvedor.delegua` | Resolução de dependências transitivas |
 | `fontes/registro.delegua` | Cliente HTTP da pacoteca-api; o resolvedor pode usá-lo como fonte (`fonteDoRegistro`) |
 | `fontes/git.delegua` | Instalação a partir do repositório git, fixada em um commit, e cópia de diretórios locais |
 | `fontes/origem.delegua` | Dependências com origem: `local://` e `github://` |
+| `fontes/manifesto.delegua` | Criação e edição do `pacoteca.jsonc`, preservando comentários e formatação |
 | `fontes/autenticacao.delegua` | Token em `~/.delegua/token` e retorno local do login pelo GitHub |
 | `fontes/trava.delegua` | Leitura e gravação do `pacoteca.trava` |
 | `fontes/modelos.delegua` | `pacoteca.jsonc` e respostas da pacoteca-api |
 | `fontes/semver.delegua` | Versões semânticas: análise, comparação e texto |
 | `fontes/restricao.delegua` | Restrições no estilo do npm (`^1.2`, `~1`, `>=1 <2`, `1.x`, `\|\|`) |
 | `fontes/jsonc.delegua` | JSON com comentários, mais leitura tolerante de campos |
+
+## Projeto novo
+
+```sh
+pacote iniciar
+pacote instalar liquido@github://DesignLiquido/liquido-delegua
+```
+
+`iniciar` cria o `pacoteca.jsonc`, e `instalar <pacote>` acrescenta o pacote a `"dependencias"`.
 
 ## Origem das dependências
 

@@ -7,6 +7,7 @@
 
 importar { PacotecaJsonc, lerPacotecaJsonc, nomeManifesto } de "./modelos"
 importar { ErroJsonc } de "./jsonc"
+importar { definirDependencia, gravarManifesto, ErroManifesto } de "./manifesto"
 importar { Trava, PacoteTravado, lerTrava, gravarTrava, travasIguais, nomeArquivoTrava } de "./trava"
 importar { Fonte, Resultado, Resolvido, resolver, abreviar } de "./resolvedor"
 importar { Origem, BuscadorOrigens, analisarOrigem, prefixoLocal } de "./origem"
@@ -189,9 +190,8 @@ classe Instalador {
     // "matematica@^1.2.0").
     //
     // Se houver pacoteca.jsonc, as demais dependências declaradas são resolvidas juntas,
-    // para que o pacoteca.trava continue completo e consistente. O pacoteca.jsonc não é
-    // alterado: se o pacote não estiver declarado, é exibida a linha a acrescentar em
-    // "dependencias".
+    // para que o pacoteca.trava continue completo e consistente, e o pacote é acrescentado
+    // (ou atualizado) em "dependencias". Com --congelado, o pacoteca.jsonc não é alterado.
     instalarPacote(especificacao: texto) {
         var pedido = separarEspecificacao(especificacao)
         se pedido.nome == "" {
@@ -232,15 +232,33 @@ classe Instalador {
                 sugestao = pedido.restricao
             }
             isto.saida("")
-            isto.saida("Sem " + nomeManifesto() + " neste diretório: o " + nomeArquivoTrava() + " não foi gravado. Crie um " + nomeManifesto() + " com:")
+            isto.saida("Sem " + nomeManifesto() + " neste diretório: o " + nomeArquivoTrava() + " não foi gravado. Use \"pacote iniciar\" antes, ou crie um " + nomeManifesto() + " com:")
             isto.saida("  \"dependencias\": { \"" + pedido.nome + "\": \"" + sugestao + "\" }")
             retorna
         }
         se nao declarado ou (pedido.restricao != "" e pedido.restricao != declarada) {
-            isto.saida("")
-            isto.saida("Acrescente (ou atualize) em \"dependencias\" no " + nomeManifesto() + ":")
-            isto.saida("  \"" + pedido.nome + "\": \"" + sugestaoRestricao(pedido.restricao, versao) + "\"")
+            isto.declararDependencia(pedido.nome, sugestaoRestricao(pedido.restricao, versao))
         }
+    }
+
+    // Define a dependência no pacoteca.jsonc, ou exibe a linha a acrescentar se não puder.
+    declararDependencia(nome: texto, valor: texto) {
+        var arquivos = importar("arquivos")
+        var linha = "\"" + nome + "\": \"" + valor + "\""
+        se nao isto.opcoes.congelado {
+            tente {
+                var caminho = isto.caminho(nomeManifesto())
+                var conteudo: texto = arquivos.lerTexto(caminho)
+                gravarManifesto(definirDependencia(conteudo, nome, valor), caminho)
+                isto.saida(nomeManifesto() + " atualizado: " + linha)
+                retorna
+            } pegue (erro: ErroManifesto) {
+                isto.saida("  aviso: não foi possível atualizar o " + nomeManifesto() + ": " + erro.mensagem)
+            }
+        }
+        isto.saida("")
+        isto.saida("Acrescente (ou atualize) em \"dependencias\" no " + nomeManifesto() + ":")
+        isto.saida("  " + linha)
     }
 
     // Resolve as versões, instala cada pacote e grava o pacoteca.trava. `alvoDireto` é o

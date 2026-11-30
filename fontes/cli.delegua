@@ -1,4 +1,4 @@
-// Comandos da linha de comando: instalar, buscar, info, autenticar, publicar, sincronizar e
+// Comandos da linha de comando: iniciar, instalar, buscar, info, autenticar, publicar, sincronizar e
 // publicar-versao.
 //
 // Porte de interno/comandos do pacote-go, que usa a biblioteca cobra. Aqui as opções são
@@ -8,6 +8,7 @@
 
 importar { PacoteRegistro, VersaoRegistro, PacotecaJsonc, lerPacotecaJsonc, nomeManifesto } de "./modelos"
 importar { ErroJsonc } de "./jsonc"
+importar { novoManifesto, gravarManifesto, ehNomeManifestoValido } de "./manifesto"
 importar { ClienteRegistro } de "./registro"
 importar { FonteRegistro } de "./resolvedor"
 importar { Instalador, OpcoesInstalacao } de "./instalador"
@@ -23,26 +24,27 @@ funcao urlApiPadrao(): texto {
     retorna "https://pacoteca-api.herokuapp.com"
 }
 
-// Quantidade de caracteres (não de bytes) de um texto UTF-8: os bytes de continuação
-// (0x80 a 0xBF) aparecem como %8X a %BX na codificação de URL.
+// Quantidade de caracteres (não de bytes) de um texto UTF-8. Conta a partir da codificação de
+// URL, em que os bytes de continuação (0x80 a 0xBF) aparecem como %8X a %BX, porque tamanho()
+// conta bytes ou caracteres conforme a versão do delegua-llvm.
 funcao larguraTexto(valor: texto): inteiro {
     var rede = importar("rede")
     var codificado: texto = rede.codificarComponenteUrl(valor)
-    var continuacoes = 0
+    var largura = 0
     var i = 0
     enquanto i < codificado.tamanho() {
         var caractere: texto = codificado[i]
         se caractere == "%" e i + 1 < codificado.tamanho() {
             var digito: texto = codificado[i + 1]
-            se "89AB".inclui(digito) {
-                continuacoes = continuacoes + 1
+            se nao "89AB".inclui(digito) {
+                largura = largura + 1
             }
             i = i + 3
         } senao {
+            largura = largura + 1
             i = i + 1
         }
     }
-    var largura: inteiro = valor.tamanho() - continuacoes
     retorna largura
 }
 
@@ -119,6 +121,9 @@ classe ArgumentosComando {
 // Opções aceitas por um comando: "nome:curto:valor" (valor: "s" se recebe valor, "n" se é
 // apenas um indicador).
 funcao opcoesDoComando(comando: texto): texto[] {
+    se comando == "iniciar" {
+        retorna ["nome:n:s"]
+    }
     se comando == "instalar" {
         retorna ["realizacao:r:s", "congelado::n"]
     }
@@ -215,12 +220,15 @@ funcao analisarArgumentos(comando: texto, argumentos: texto[]): ArgumentosComand
 }
 
 funcao ajudaGeral(): texto {
-    retorna "pacote é o cliente oficial do registro de pacotes Delégua.\n\nPermite instalar, buscar, publicar e gerenciar pacotes para todas as\nrealizações da linguagem: node, llvm e cgd.\n\nUso:\n  pacote <comando> [argumentos] [opções]\n\nComandos:\n  instalar         Instala pacotes Delégua\n  buscar           Busca pacotes no registro\n  info             Exibe informações detalhadas de um pacote\n  autenticar       Autentica com o GitHub para operações de publicação\n  publicar         Registra um repositório GitHub como pacote Delégua\n  sincronizar      Re-busca o pacoteca.jsonc e atualiza os metadados no registro\n  publicar-versao  Publica uma versão do pacote a partir de uma tag do repositório\n\nUse \"pacote <comando> --help\" para mais informações sobre um comando."
+    retorna "pacote é o cliente oficial do registro de pacotes Delégua.\n\nPermite instalar, buscar, publicar e gerenciar pacotes para todas as\nrealizações da linguagem: node, llvm e cgd.\n\nUso:\n  pacote <comando> [argumentos] [opções]\n\nComandos:\n  iniciar          Cria um pacoteca.jsonc no diretório atual\n  instalar         Instala pacotes Delégua\n  buscar           Busca pacotes no registro\n  info             Exibe informações detalhadas de um pacote\n  autenticar       Autentica com o GitHub para operações de publicação\n  publicar         Registra um repositório GitHub como pacote Delégua\n  sincronizar      Re-busca o pacoteca.jsonc e atualiza os metadados no registro\n  publicar-versao  Publica uma versão do pacote a partir de uma tag do repositório\n\nUse \"pacote <comando> --help\" para mais informações sobre um comando."
 }
 
 funcao ajudaComando(comando: texto): texto {
+    se comando == "iniciar" {
+        retorna "Cria um pacoteca.jsonc no diretório atual.\n\nUso:\n  pacote iniciar [opções]\n\nOpções:\n  -n, --nome <nome>  nome do projeto (padrão: nome do diretório)\n\nExemplos:\n  pacote iniciar\n  pacote iniciar --nome meu-projeto"
+    }
     se comando == "instalar" {
-        retorna "Instala pacotes Delégua a partir do registro.\n\nSem argumentos, instala as dependências declaradas no pacoteca.jsonc local e as\ndependências delas. Com o nome de um pacote, instala aquele pacote (e as dependências\ndele), opcionalmente com uma restrição de versão.\n\nAs versões escolhidas, com o commit exato de cada uma, ficam no pacoteca.trava.\nInstalações seguintes reutilizam essas versões enquanto elas atenderem ao pacoteca.jsonc.\nVersione o pacoteca.trava junto com o projeto.\n\nRestrições aceitas: 1.2.3, ^1.2.0, ~1.2.0, >=1.0.0 <2.0.0, 1.x, *, ^1.0.0 || ^2.0.0\n\nNo lugar da restrição, uma dependência pode indicar de onde o pacote vem:\n  local://caminho/do/pacote               diretório local (relativo à raiz do projeto)\n  github://dono/repositorio[#referencia]  GitHub; referencia é uma tag, ramo ou commit\n\nUso:\n  pacote instalar [nome[@restricao]] [opções]\n\nOpções:\n  -r, --realizacao <nome>  realização alvo: node, llvm ou cgd (padrão: todas suportadas por cada pacote)\n      --congelado          falha se o pacoteca.trava precisar mudar, em vez de atualizá-lo\n\nExemplos:\n  pacote instalar\n  pacote instalar matematica\n  pacote instalar matematica@^1.2.0\n  pacote instalar matematica --realizacao llvm\n  pacote instalar liquido@github://DesignLiquido/liquido-delegua\n  pacote instalar --congelado          # em CI: falha se o pacoteca.trava precisar mudar"
+        retorna "Instala pacotes Delégua a partir do registro.\n\nSem argumentos, instala as dependências declaradas no pacoteca.jsonc local e as\ndependências delas. Com o nome de um pacote, instala aquele pacote (e as dependências\ndele), opcionalmente com uma restrição de versão, e o acrescenta às dependências do\npacoteca.jsonc.\n\nAs versões escolhidas, com o commit exato de cada uma, ficam no pacoteca.trava.\nInstalações seguintes reutilizam essas versões enquanto elas atenderem ao pacoteca.jsonc.\nVersione o pacoteca.trava junto com o projeto.\n\nRestrições aceitas: 1.2.3, ^1.2.0, ~1.2.0, >=1.0.0 <2.0.0, 1.x, *, ^1.0.0 || ^2.0.0\n\nNo lugar da restrição, uma dependência pode indicar de onde o pacote vem:\n  local://caminho/do/pacote               diretório local (relativo à raiz do projeto)\n  github://dono/repositorio[#referencia]  GitHub; referencia é uma tag, ramo ou commit\n\nUso:\n  pacote instalar [nome[@restricao]] [opções]\n\nOpções:\n  -r, --realizacao <nome>  realização alvo: node, llvm ou cgd (padrão: todas suportadas por cada pacote)\n      --congelado          falha se o pacoteca.trava precisar mudar, em vez de atualizá-lo\n\nExemplos:\n  pacote instalar\n  pacote instalar matematica\n  pacote instalar matematica@^1.2.0\n  pacote instalar matematica --realizacao llvm\n  pacote instalar liquido@github://DesignLiquido/liquido-delegua\n  pacote instalar --congelado          # em CI: falha se o pacoteca.trava precisar mudar"
     }
     se comando == "buscar" {
         retorna "Lista pacotes disponíveis no registro pacoteca.\n\nSem argumentos, lista todos os pacotes. Com --realizacao, filtra por realização.\n\nUso:\n  pacote buscar [opções]\n\nOpções:\n  -r, --realizacao <nome>  filtrar por realização: node, llvm ou cgd\n\nExemplos:\n  pacote buscar\n  pacote buscar --realizacao node\n  pacote buscar --realizacao llvm"
@@ -241,7 +249,7 @@ funcao ajudaComando(comando: texto): texto {
 }
 
 funcao ehComando(nome: texto): lógico {
-    var comandos: texto[] = ["instalar", "buscar", "info", "autenticar", "publicar", "sincronizar", "publicar-versao"]
+    var comandos: texto[] = ["iniciar", "instalar", "buscar", "info", "autenticar", "publicar", "sincronizar", "publicar-versao"]
     para cada comando em comandos {
         se comando == nome {
             retorna verdadeiro
@@ -354,6 +362,11 @@ classe Cli {
 
     executarComando(argumentos: ArgumentosComando) {
         var comando = argumentos.comando
+        se comando == "iniciar" {
+            isto.exigirPosicionais(argumentos, 0, 0)
+            isto.iniciar(argumentos.valor("nome"))
+            retorna
+        }
         se comando == "instalar" {
             isto.exigirPosicionais(argumentos, 0, 1)
             isto.instalar(argumentos)
@@ -390,6 +403,27 @@ classe Cli {
         isto.exigirPosicionais(argumentos, 1, 1)
         var tag: texto = argumentos.posicionais[0]
         isto.publicarVersao(tag, argumentos.valor("pacote"))
+    }
+
+    iniciar(nomePedido: texto) {
+        var arquivos = importar("arquivos")
+        var caminho: texto = arquivos.juntarCaminhos(isto.diretorio, nomeManifesto())
+        se arquivos.existe(caminho) {
+            falhar ErroCli("já existe um " + nomeManifesto() + " neste diretório")
+        }
+        var nome = nomePedido
+        se nome == "" {
+            var diretorio = isto.diretorio
+            se diretorio == "" {
+                diretorio = arquivos.diretorioAtual()
+            }
+            nome = arquivos.nomeBase(diretorio)
+        }
+        se nao ehNomeManifestoValido(nome) {
+            falhar ErroCli("nome inválido: \"" + nome + "\" (use letras sem acento, números, '-' e '_'; informe outro com --nome)")
+        }
+        gravarManifesto(novoManifesto(nome), caminho)
+        isto.saida(nomeManifesto() + " criado para '" + nome + "'.")
     }
 
     instalar(argumentos: ArgumentosComando) {

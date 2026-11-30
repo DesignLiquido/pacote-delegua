@@ -143,7 +143,9 @@ v.contem(semManifesto.textoSaida, "\"texto\": \"^2.0.1\"", "sugestão de depend�
 // TestInstalarPacoteNaoDeclaradoSugereLinha
 var naoDeclarado = novoInstaladorTeste("nao-declarado", fonteExemplo("verificado"), "node", "{\"nome\": \"app\", \"dependencias\": {\"texto\": \"~2.0.0\"}}")
 naoDeclarado.instalarPacote("web")
-v.contem(naoDeclarado.textoSaida, "\"web\": \"^1.0.0\"", "sugestão de linha para pacote não declarado")
+v.contem(naoDeclarado.textoSaida, "\"web\": \"^1.0.0\"", "dependência declarada no manifesto")
+var manifestoNaoDeclarado: texto = arquivos.lerTexto(arquivos.juntarCaminhos(naoDeclarado.opcoes.diretorio, nomeManifesto()))
+v.igual(manifestoNaoDeclarado, "{\"nome\": \"app\", \"dependencias\": {\"texto\": \"~2.0.0\", \"web\": \"^1.0.0\"}}", "pacoteca.jsonc atualizado")
 var travaNaoDeclarado = lerTrava(caminhoTrava(naoDeclarado))
 v.verificar(travaNaoDeclarado.contem("texto"), "a trava continua incluindo as dependências já declaradas")
 
