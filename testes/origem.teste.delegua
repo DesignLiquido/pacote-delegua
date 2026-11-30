@@ -288,6 +288,24 @@ misto.simulado = verdadeiro
 v.igual(erroAoInstalar(misto, ""), "", "origem atende à restrição transitiva")
 v.contem(erroAoInstalar(misto, "gh@github://Dono/repo"), "conflito de versões para 'gh'", "versão da origem que não atende")
 
+// Origens diferentes para o mesmo pacote: a do projeto prevalece; sem ela, é conflito.
+escreverTeste("github/Dono/agrega/pacoteca.jsonc", manifestoTeste("agrega", "1.0.0", "\"gh\": \"github://Dono/repo\""))
+var agrega = caminhoTeste("github/Dono/agrega")
+gitTeste(["init", "--quiet"], agrega)
+gitTeste(["add", "."], agrega)
+gitTeste(["commit", "--quiet", "-m", "um"], agrega)
+escreverTeste("so-agrega/pacoteca.jsonc", "{\"nome\": \"so-agrega\", \"dependencias\": {\"agrega\": \"github://Dono/agrega\"}}")
+v.igual(erroAoInstalar(novoInstalador("so-agrega", vazia), ""), "", "origem declarada por outro pacote")
+v.igual(lerTeste("so-agrega/pacotes/llvm/gh/gh.delegua"), "dois", "dependência com origem de um pacote do github")
+escreverTeste("libs/gh/pacoteca.jsonc", manifestoTeste("gh", "9.0.0", ""))
+escreverTeste("libs/gh/gh.delegua", "local")
+escreverTeste("so-agrega/pacoteca.jsonc", "{\"nome\": \"so-agrega\", \"dependencias\": {\"agrega\": \"github://Dono/agrega\", \"gh\": \"local://../libs/gh\"}}")
+v.igual(erroAoInstalar(novoInstalador("so-agrega", vazia), ""), "", "origem do projeto prevalece")
+v.igual(lerTeste("so-agrega/pacotes/llvm/gh/gh.delegua"), "local", "instalado da origem do projeto")
+escreverTeste("libs/outro/pacoteca.jsonc", manifestoTeste("outro", "1.0.0", "\"gh\": \"local://../gh\""))
+escreverTeste("divergente/pacoteca.jsonc", "{\"nome\": \"divergente\", \"dependencias\": {\"agrega\": \"github://Dono/agrega\", \"outro\": \"local://../libs/outro\"}}")
+v.contem(erroAoInstalar(novoInstalador("divergente", vazia), ""), "conflito de versões para 'gh'", "origens diferentes sem a do projeto")
+
 // Um pacote que não é local não pode apontar para o sistema de arquivos do usuário.
 var malicioso = VersaoRegistro("1.0.0")
 malicioso.tagGitHub = "v1.0.0"

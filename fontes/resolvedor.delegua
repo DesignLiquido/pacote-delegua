@@ -329,6 +329,15 @@ funcao origemExigida(atual: Pendente, exigencia: texto): Origem {
     retorna origem
 }
 
+// Indica se a raiz declara uma origem para o pacote.
+funcao raizDeclaraOrigem(raiz: dicionário, nome: texto): lógico {
+    se nao raiz.contem(nome) {
+        retorna falso
+    }
+    var valor: texto = raiz[nome]
+    retorna ehOrigem(valor)
+}
+
 // O pacote de uma origem. O do GitHub fixado no pacoteca.trava é mantido enquanto a origem
 // declarada for a mesma; o local é sempre relido.
 funcao buscarOrigem(nome: texto, origem: Origem, origens: FonteOrigens, travado: Trava): PacoteTravado {
@@ -353,7 +362,8 @@ funcao buscarOrigem(nome: texto, origem: Origem, origens: FonteOrigens, travado:
 // resolução falha: versões publicadas são imutáveis, então isso indica adulteração.
 //
 // Uma dependência com origem (local:// ou github://) não passa pela `fonte`: o manifesto vem
-// de `origens`. Restrições de versão de outros pacotes precisam aceitar a versão dele.
+// de `origens`. Restrições de versão de outros pacotes precisam aceitar a versão dele. A
+// origem declarada na raiz prevalece sobre a que outros pacotes declaram.
 funcao resolver(fonte: Fonte, origens: FonteOrigens, raiz: dicionário, travado: Trava): Resultado {
     var resultado = Resultado()
     // nome → PacoteRegistro / ListaVersoes
@@ -395,7 +405,7 @@ funcao resolver(fonte: Fonte, origens: FonteOrigens, raiz: dicionário, travado:
             var origemEscolhida: texto = escolhido.pacote.origem
             var atendida = falso
             se temOrigem {
-                atendida = origemEscolhida == origem.canonica
+                atendida = origemEscolhida == origem.canonica ou raizDeclaraOrigem(raiz, atual.nome)
             } senao {
                 atendida = versaoSatisfaz(restricao, versaoEscolhida)
             }

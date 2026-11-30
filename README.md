@@ -33,7 +33,7 @@ No `pacoteca.jsonc`, o valor de uma dependência é uma restrição de versão, 
 }
 ```
 
-O diretório ou repositório precisa ter um `pacoteca.jsonc` com o mesmo nome da dependência, uma versão e as realizações. As dependências dele também são instaladas, e as restrições de outros pacotes precisam aceitar a versão declarada.
+O diretório ou repositório precisa ter um `pacoteca.jsonc` com o mesmo nome da dependência, uma versão e as realizações. As dependências dele também são instaladas, e as restrições de outros pacotes precisam aceitar a versão declarada. Se outro pacote declarar uma origem diferente para a mesma dependência, vale a do projeto; se o projeto não declarar nenhuma, é um conflito.
 
 - **`local://caminho`**: caminho absoluto, ou relativo à raiz do projeto (num pacote local, relativo a ele). O diretório é copiado a cada `pacote instalar` em que mudou, sem `pacotes/`, `node_modules/` e os arquivos do `.gitignore`. Não é fixado no `pacoteca.trava`. Só o projeto e pacotes locais podem usá-lo.
 - **`github://dono/repositorio[#referencia]`**: `referencia` é uma tag, um ramo ou um commit completo (padrão: o ramo padrão). O acesso é pelo `git` sobre HTTPS, com as credenciais já configuradas, inclusive para repositórios privados. O commit fica fixado no `pacoteca.trava`; para atualizar, remova a entrada do pacote e instale de novo. Esses pacotes não passam pela verificação de segurança da Pacoteca.
