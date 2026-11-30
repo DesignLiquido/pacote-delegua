@@ -27,6 +27,9 @@ funcao formatoAtualTrava(): inteiro {
 // Pacote resolvido e fixado a um commit.
 classe PacoteTravado {
     versao: texto
+    // local://... ou github://... (veja origem.delegua); "" para pacotes do registro. Pacotes
+    // locais não são fixados: urlRepositorio, tag e hashCommit ficam vazios.
+    origem: texto
     urlRepositorio: texto
     tag: texto
     hashCommit: texto
@@ -38,6 +41,7 @@ classe PacoteTravado {
 
     construtor(versao: texto, hashCommit: texto) {
         isto.versao = versao
+        isto.origem = ""
         isto.urlRepositorio = ""
         isto.tag = ""
         isto.hashCommit = hashCommit
@@ -120,6 +124,9 @@ funcao serializarPacoteTravado(pacote: PacoteTravado, recuo: texto): texto {
     var dentro = recuo + "  "
     var campos: texto[] = []
     campos.adicionar(dentro + "\"versao\": " + textoJson(pacote.versao))
+    se pacote.origem != "" {
+        campos.adicionar(dentro + "\"origem\": " + textoJson(pacote.origem))
+    }
     campos.adicionar(dentro + "\"urlRepositorio\": " + textoJson(pacote.urlRepositorio))
     campos.adicionar(dentro + "\"tag\": " + textoJson(pacote.tag))
     campos.adicionar(dentro + "\"hashCommit\": " + textoJson(pacote.hashCommit))
@@ -158,6 +165,7 @@ funcao travasIguais(a: Trava, b: Trava): lógico {
 
 funcao pacoteTravadoDeJson(objeto: texto): PacoteTravado {
     var pacote = PacoteTravado(campoTexto(objeto, "versao"), campoTexto(objeto, "hashCommit"))
+    pacote.origem = campoTexto(objeto, "origem")
     pacote.urlRepositorio = campoTexto(objeto, "urlRepositorio")
     pacote.tag = campoTexto(objeto, "tag")
     lerListaTexto(objeto, "realizacoes", pacote.realizacoes)

@@ -1,10 +1,10 @@
 // Porte de interno/instalador/instalador_test.go do pacote-go. O Instalador roda no modo
 // simulado: clones e chamadas ao npm são registrados em vez de executados.
 importar { Verificador } de "./verificador"
-importar { VersaoRegistro } de "../fontes/modelos"
+importar { VersaoRegistro, nomeManifesto } de "../fontes/modelos"
 importar { Trava, PacoteTravado, lerTrava, gravarTrava, nomeArquivoTrava } de "../fontes/trava"
 importar { Fonte, FonteMemoria } de "../fontes/resolvedor"
-importar { Instalador, OpcoesInstalacao, Especificacao, separarEspecificacao, especificacaoNpm, nomeManifesto } de "../fontes/instalador"
+importar { Instalador, OpcoesInstalacao, Especificacao, separarEspecificacao, especificacaoNpm } de "../fontes/instalador"
 
 var v = Verificador("instalador")
 var arquivos = importar("arquivos")

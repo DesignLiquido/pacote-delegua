@@ -2,6 +2,8 @@
 // contra a pacoteca-api falsa de testes/servidor-registro.js. O testes/executar.sh inicia o
 // servidor e informa a porta em PORTA_REGISTRO.
 importar { Verificador } de "./verificador"
+importar { BuscadorOrigens } de "../fontes/origem"
+importar { ClienteGit } de "../fontes/git"
 importar { ClienteRegistro, ErroRegistro } de "../fontes/registro"
 importar { PacoteRegistro, VersaoRegistro } de "../fontes/modelos"
 importar { Trava } de "../fontes/trava"
@@ -107,7 +109,7 @@ v.contem(ultimaRequisicao(url), "\"url\":\"/pacotes/mat/sincronizar\"", "rota do
 var fonte = FonteRegistro(anonimo)
 var raiz: dicionário = {}
 raiz["mat"] = "^1.0.0"
-var resultado = resolver(fonte, raiz, Trava())
+var resultado = resolver(fonte, BuscadorOrigens("", ClienteGit()), raiz, Trava())
 var nomes: texto[] = resultado.nomes()
 v.igual(nomes.juntar(","), "fisica,mat", "resolução busca as dependências no registro")
 var matResolvido: Resolvido = resultado.obter("mat")
@@ -115,7 +117,7 @@ v.igual(matResolvido.pacote.versao + " " + matResolvido.pacote.urlRepositorio, "
 
 funcao erroAoResolver(fonte: Fonte, raiz: dicionário): texto {
     tente {
-        resolver(fonte, raiz, Trava())
+        resolver(fonte, BuscadorOrigens("", ClienteGit()), raiz, Trava())
     } pegue (erro: ErroResolucao) {
         retorna erro.mensagem
     }

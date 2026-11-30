@@ -11,13 +11,34 @@ Ferramenta de linha de comando da Pacoteca, escrita em Delégua e compilada com 
 | `fontes/instalador.delegua` | Resolução e instalação em `pacotes/<realizacao>/<nome>`, `npm install` para pacotes com `pacoteNpm`, e gravação do `pacoteca.trava` |
 | `fontes/resolvedor.delegua` | Resolução de dependências transitivas |
 | `fontes/registro.delegua` | Cliente HTTP da pacoteca-api; o resolvedor pode usá-lo como fonte (`fonteDoRegistro`) |
-| `fontes/git.delegua` | Instalação a partir do repositório git, fixada em um commit |
+| `fontes/git.delegua` | Instalação a partir do repositório git, fixada em um commit, e cópia de diretórios locais |
+| `fontes/origem.delegua` | Dependências com origem: `local://` e `github://` |
 | `fontes/autenticacao.delegua` | Token em `~/.delegua/token` e retorno local do login pelo GitHub |
 | `fontes/trava.delegua` | Leitura e gravação do `pacoteca.trava` |
 | `fontes/modelos.delegua` | `pacoteca.jsonc` e respostas da pacoteca-api |
 | `fontes/semver.delegua` | Versões semânticas: análise, comparação e texto |
 | `fontes/restricao.delegua` | Restrições no estilo do npm (`^1.2`, `~1`, `>=1 <2`, `1.x`, `\|\|`) |
 | `fontes/jsonc.delegua` | JSON com comentários, mais leitura tolerante de campos |
+
+## Origem das dependências
+
+No `pacoteca.jsonc`, o valor de uma dependência é uma restrição de versão, atendida pelo registro, ou a origem do pacote:
+
+```jsonc
+"dependencias": {
+  "json": "^0.1.0",
+  "lmht": "local://../lmht-delegua",
+  "liquido": "github://DesignLiquido/liquido-delegua",
+  "foles": "github://DesignLiquido/foles-delegua#principal"
+}
+```
+
+O diretório ou repositório precisa ter um `pacoteca.jsonc` com o mesmo nome da dependência, uma versão e as realizações. As dependências dele também são instaladas, e as restrições de outros pacotes precisam aceitar a versão declarada.
+
+- **`local://caminho`**: caminho absoluto, ou relativo à raiz do projeto (num pacote local, relativo a ele). O diretório é copiado a cada `pacote instalar` em que mudou, sem `pacotes/`, `node_modules/` e os arquivos do `.gitignore`. Não é fixado no `pacoteca.trava`. Só o projeto e pacotes locais podem usá-lo.
+- **`github://dono/repositorio[#referencia]`**: `referencia` é uma tag, um ramo ou um commit completo (padrão: o ramo padrão). O acesso é pelo `git` sobre HTTPS, com as credenciais já configuradas, inclusive para repositórios privados. O commit fica fixado no `pacoteca.trava`; para atualizar, remova a entrada do pacote e instale de novo. Esses pacotes não passam pela verificação de segurança da Pacoteca.
+
+Na realização node, um pacote com `pacoteNpm` é instalado pelo npm a partir da própria origem.
 
 ## Compilação
 

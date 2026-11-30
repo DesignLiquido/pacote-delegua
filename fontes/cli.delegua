@@ -6,11 +6,11 @@
 // URL da API, o diretório do projeto e o diretório pessoal são campos, para que os testes
 // rodem a linha de comando no mesmo processo.
 
-importar { PacoteRegistro, VersaoRegistro, PacotecaJsonc, lerPacotecaJsonc } de "./modelos"
+importar { PacoteRegistro, VersaoRegistro, PacotecaJsonc, lerPacotecaJsonc, nomeManifesto } de "./modelos"
 importar { ErroJsonc } de "./jsonc"
 importar { ClienteRegistro } de "./registro"
 importar { FonteRegistro } de "./resolvedor"
-importar { Instalador, OpcoesInstalacao, nomeManifesto } de "./instalador"
+importar { Instalador, OpcoesInstalacao } de "./instalador"
 importar { salvarToken, carregarToken, RetornoAutenticacao, abrirNavegador } de "./autenticacao"
 
 classe ErroCli herda Excecao {
@@ -220,7 +220,7 @@ funcao ajudaGeral(): texto {
 
 funcao ajudaComando(comando: texto): texto {
     se comando == "instalar" {
-        retorna "Instala pacotes Delégua a partir do registro.\n\nSem argumentos, instala as dependências declaradas no pacoteca.jsonc local e as\ndependências delas. Com o nome de um pacote, instala aquele pacote (e as dependências\ndele), opcionalmente com uma restrição de versão.\n\nAs versões escolhidas, com o commit exato de cada uma, ficam no pacoteca.trava.\nInstalações seguintes reutilizam essas versões enquanto elas atenderem ao pacoteca.jsonc.\nVersione o pacoteca.trava junto com o projeto.\n\nRestrições aceitas: 1.2.3, ^1.2.0, ~1.2.0, >=1.0.0 <2.0.0, 1.x, *, ^1.0.0 || ^2.0.0\n\nUso:\n  pacote instalar [nome[@restricao]] [opções]\n\nOpções:\n  -r, --realizacao <nome>  realização alvo: node, llvm ou cgd (padrão: todas suportadas por cada pacote)\n      --congelado          falha se o pacoteca.trava precisar mudar, em vez de atualizá-lo\n\nExemplos:\n  pacote instalar\n  pacote instalar matematica\n  pacote instalar matematica@^1.2.0\n  pacote instalar matematica --realizacao llvm\n  pacote instalar --congelado          # em CI: falha se o pacoteca.trava precisar mudar"
+        retorna "Instala pacotes Delégua a partir do registro.\n\nSem argumentos, instala as dependências declaradas no pacoteca.jsonc local e as\ndependências delas. Com o nome de um pacote, instala aquele pacote (e as dependências\ndele), opcionalmente com uma restrição de versão.\n\nAs versões escolhidas, com o commit exato de cada uma, ficam no pacoteca.trava.\nInstalações seguintes reutilizam essas versões enquanto elas atenderem ao pacoteca.jsonc.\nVersione o pacoteca.trava junto com o projeto.\n\nRestrições aceitas: 1.2.3, ^1.2.0, ~1.2.0, >=1.0.0 <2.0.0, 1.x, *, ^1.0.0 || ^2.0.0\n\nNo lugar da restrição, uma dependência pode indicar de onde o pacote vem:\n  local://caminho/do/pacote               diretório local (relativo à raiz do projeto)\n  github://dono/repositorio[#referencia]  GitHub; referencia é uma tag, ramo ou commit\n\nUso:\n  pacote instalar [nome[@restricao]] [opções]\n\nOpções:\n  -r, --realizacao <nome>  realização alvo: node, llvm ou cgd (padrão: todas suportadas por cada pacote)\n      --congelado          falha se o pacoteca.trava precisar mudar, em vez de atualizá-lo\n\nExemplos:\n  pacote instalar\n  pacote instalar matematica\n  pacote instalar matematica@^1.2.0\n  pacote instalar matematica --realizacao llvm\n  pacote instalar liquido@github://DesignLiquido/liquido-delegua\n  pacote instalar --congelado          # em CI: falha se o pacoteca.trava precisar mudar"
     }
     se comando == "buscar" {
         retorna "Lista pacotes disponíveis no registro pacoteca.\n\nSem argumentos, lista todos os pacotes. Com --realizacao, filtra por realização.\n\nUso:\n  pacote buscar [opções]\n\nOpções:\n  -r, --realizacao <nome>  filtrar por realização: node, llvm ou cgd\n\nExemplos:\n  pacote buscar\n  pacote buscar --realizacao node\n  pacote buscar --realizacao llvm"

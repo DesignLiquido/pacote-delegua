@@ -3,6 +3,8 @@ importar { Verificador } de "./verificador"
 importar { VersaoRegistro } de "../fontes/modelos"
 importar { Trava, PacoteTravado } de "../fontes/trava"
 importar { Fonte, FonteMemoria, Resultado, Resolvido, resolver, ErroResolucao, ErroConflito } de "../fontes/resolvedor"
+importar { BuscadorOrigens } de "../fontes/origem"
+importar { ClienteGit } de "../fontes/git"
 
 var v = Verificador("resolvedor")
 
@@ -25,7 +27,7 @@ funcao publicada(versao: texto, dependencias: texto[]): VersaoRegistro {
 // Mensagem do erro de resolução (ou de conflito); "" se resolveu.
 funcao erroAoResolver(fonte: Fonte, raiz: dicionário, travado: Trava): texto {
     tente {
-        resolver(fonte, raiz, travado)
+        resolver(fonte, BuscadorOrigens("", ClienteGit()), raiz, travado)
     } pegue (erro: ErroConflito) {
         retorna "conflito:" + erro.nome + ":" + erro.mensagem
     } pegue (erro: ErroResolucao) {
@@ -53,7 +55,7 @@ fonte1.adicionarVersao("mat", publicada("2.0.0", nenhuma))
 fonte1.adicionarVersao("mat", publicada("1.5.0-beta", nenhuma))
 var raiz1: dicionário = {}
 raiz1["mat"] = "^1.0.0"
-var resultado1 = resolver(fonte1, raiz1, Trava())
+var resultado1 = resolver(fonte1, BuscadorOrigens("", ClienteGit()), raiz1, Trava())
 var mat1: Resolvido = resultado1.obter("mat")
 v.igual(mat1.pacote.versao + " " + mat1.pacote.hashCommit + " " + mat1.pacote.tag, "1.4.2 hash-1.4.2 v1.4.2", "maior versão que atende")
 
@@ -66,7 +68,7 @@ fonte2.adicionarVersao("json", publicada("1.1.5", nenhuma))
 fonte2.adicionarVersao("json", publicada("1.2.0", nenhuma))
 var raiz2: dicionário = {}
 raiz2["web"] = "^1.0.0"
-var resultado2 = resolver(fonte2, raiz2, Trava())
+var resultado2 = resolver(fonte2, BuscadorOrigens("", ClienteGit()), raiz2, Trava())
 v.igual(versaoResolvida(resultado2, "web"), "1.0.0", "transitivas: web")
 v.igual(versaoResolvida(resultado2, "http"), "2.3.0", "transitivas: http")
 v.igual(versaoResolvida(resultado2, "json"), "1.1.5", "transitivas: json")
@@ -97,7 +99,7 @@ fonte4.adicionarVersao("mat", naoPublicada)
 fonte4.adicionarVersao("mat", suspensa)
 var raiz4: dicionário = {}
 raiz4["mat"] = "^1.0.0"
-v.igual(versaoResolvida(resolver(fonte4, raiz4, Trava()), "mat"), "1.0.0", "ignora não publicadas e suspensas")
+v.igual(versaoResolvida(resolver(fonte4, BuscadorOrigens("", ClienteGit()), raiz4, Trava()), "mat"), "1.0.0", "ignora não publicadas e suspensas")
 var raiz4b: dicionário = {}
 raiz4b["mat"] = "1.8.0"
 v.contem(erroAoResolver(fonte4, raiz4b, Trava()), "suspensas", "erro de suspensão")
@@ -124,11 +126,11 @@ var travado7 = Trava()
 travado7.definir("mat", PacoteTravado("1.0.0", "hash-1.0.0"))
 var raiz7: dicionário = {}
 raiz7["mat"] = "^1.0.0"
-v.igual(versaoResolvida(resolver(fonte7, raiz7, travado7), "mat"), "1.0.0", "prefere a versão travada")
+v.igual(versaoResolvida(resolver(fonte7, BuscadorOrigens("", ClienteGit()), raiz7, travado7), "mat"), "1.0.0", "prefere a versão travada")
 // Se a restrição mudou e a travada não atende mais, escolhe outra.
 var raiz7b: dicionário = {}
 raiz7b["mat"] = "^1.1.0"
-v.igual(versaoResolvida(resolver(fonte7, raiz7b, travado7), "mat"), "1.2.0", "travada que não atende é trocada")
+v.igual(versaoResolvida(resolver(fonte7, BuscadorOrigens("", ClienteGit()), raiz7b, travado7), "mat"), "1.2.0", "travada que não atende é trocada")
 
 // TestResolveDetectaCommitAdulterado
 var fonte8 = FonteMemoria()
@@ -151,7 +153,7 @@ var fonte10 = FonteMemoria()
 fonte10.adicionarVersao("mat", publicada("1.0.0", nenhuma))
 var raiz10: dicionário = {}
 raiz10["mat"] = "*"
-var trava10 = resolver(fonte10, raiz10, Trava()).paraTrava()
+var trava10 = resolver(fonte10, BuscadorOrigens("", ClienteGit()), raiz10, Trava()).paraTrava()
 var mat10: PacoteTravado = trava10.obter("mat")
 v.verificar(mat10.hashCommit == "hash-1.0.0" e trava10.formato == 1, "trava do resultado")
 

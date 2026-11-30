@@ -5,10 +5,11 @@
 // funções nos testes; aqui (sem despacho dinâmico de métodos) o Instalador tem um modo
 // `simulado`, que registra os clones e as chamadas ao npm em vez de executá-los.
 
-importar { PacotecaJsonc, lerPacotecaJsonc } de "./modelos"
+importar { PacotecaJsonc, lerPacotecaJsonc, nomeManifesto } de "./modelos"
 importar { ErroJsonc } de "./jsonc"
-importar { Trava, lerTrava, gravarTrava, travasIguais, nomeArquivoTrava } de "./trava"
-importar { Fonte, Resultado, Resolvido, resolver } de "./resolvedor"
+importar { Trava, PacoteTravado, lerTrava, gravarTrava, travasIguais, nomeArquivoTrava } de "./trava"
+importar { Fonte, Resultado, Resolvido, resolver, abreviar } de "./resolvedor"
+importar { Origem, BuscadorOrigens, analisarOrigem, prefixoLocal } de "./origem"
 importar { ClienteGit, jaInstalado } de "./git"
 
 classe ErroInstalacao herda Excecao {
@@ -21,11 +22,6 @@ classe ErroInstalacao herda Excecao {
 // Delégua (delegua-node) procura pacotes nesse mesmo caminho.
 funcao diretorioPacotes(): texto {
     retorna "pacotes"
-}
-
-// O arquivo que declara o pacote e suas dependências.
-funcao nomeManifesto(): texto {
-    retorna "pacoteca.jsonc"
 }
 
 classe OpcoesInstalacao {
@@ -83,6 +79,10 @@ funcao especificacaoNpm(pacoteNpm: texto, versao: texto): texto {
     retorna pacoteNpm + "@" + versao
 }
 
+funcao ehPacoteLocal(pacote: PacoteTravado): lógico {
+    retorna pacote.origem.comecaCom(prefixoLocal())
+}
+
 // Realizações suportadas filtradas pela solicitada (vazio: todas).
 funcao realizacoesAlvo(suportadas: texto[], solicitada: texto): texto[] {
     var alvo: texto[] = []
@@ -103,6 +103,7 @@ classe Instalador {
     fonte: Fonte
     opcoes: OpcoesInstalacao
     git: ClienteGit
+    origens: BuscadorOrigens
 
     // Modo de teste: registra os clones ("pacotes/<realizacao>/<nome> <tag>@<hash>") e as
     // chamadas ao npm (argumentos separados por espaço) em vez de executá-los.
@@ -118,6 +119,7 @@ classe Instalador {
         isto.fonte = fonte
         isto.opcoes = opcoes
         isto.git = ClienteGit()
+        isto.origens = BuscadorOrigens(opcoes.diretorio, isto.git)
         isto.simulado = falso
         isto.clones = []
         isto.chamadasNpm = []
@@ -225,9 +227,13 @@ classe Instalador {
         var versao: texto = resolvido.pacote.versao
 
         se nao possuiManifesto {
+            var sugestao = "^" + versao
+            se resolvido.pacote.origem != "" {
+                sugestao = pedido.restricao
+            }
             isto.saida("")
             isto.saida("Sem " + nomeManifesto() + " neste diretório: o " + nomeArquivoTrava() + " não foi gravado. Crie um " + nomeManifesto() + " com:")
-            isto.saida("  \"dependencias\": { \"" + pedido.nome + "\": \"^" + versao + "\" }")
+            isto.saida("  \"dependencias\": { \"" + pedido.nome + "\": \"" + sugestao + "\" }")
             retorna
         }
         se nao declarado ou (pedido.restricao != "" e pedido.restricao != declarada) {
@@ -244,7 +250,7 @@ classe Instalador {
         var travaAtual = lerTrava(caminhoTrava)
 
         isto.saida("Resolvendo dependências...")
-        var resultado = resolver(isto.fonte, raiz, travaAtual)
+        var resultado = resolver(isto.fonte, isto.origens, raiz, travaAtual)
 
         var novaTrava: Trava = resultado.paraTrava()
         var travaEmDia: lógico = travasIguais(travaAtual, novaTrava)
@@ -277,6 +283,13 @@ classe Instalador {
         }
 
         var nivel = resolvido.nivelVerificacao
+        se pacote.origem != "" {
+            // Um pacote local é do próprio usuário: sem aviso.
+            se nao ehPacoteLocal(pacote) {
+                isto.saida("  aviso: " + resolvido.nome + "@" + pacote.versao + " vem de " + pacote.origem + " (commit " + abreviar(pacote.hashCommit) + "), sem a verificação de segurança da Pacoteca")
+            }
+            nivel = "verificado"
+        }
         se nivel != "verificado" e nivel != "certificado" {
             se nivel == "" {
                 nivel = "desconhecido"
@@ -293,6 +306,26 @@ classe Instalador {
         }
     }
 
+    // Diretório de um pacote com origem local://.
+    diretorioLocal(pacote: PacoteTravado): texto {
+        var origem: Origem = analisarOrigem(pacote.origem, "")
+        retorna isto.caminho(origem.diretorio)
+    }
+
+    // Argumento de `npm install` de um pacote. Com uma origem, o npm instala dela, e não do
+    // registro do npm.
+    especificacaoNpmDe(pacote: PacoteTravado): texto {
+        var arquivos = importar("arquivos")
+        se ehPacoteLocal(pacote) {
+            var absoluto: texto = arquivos.caminhoAbsoluto(isto.diretorioLocal(pacote))
+            retorna absoluto
+        }
+        se pacote.origem != "" {
+            retorna "git+" + pacote.urlRepositorio + ".git#" + pacote.hashCommit
+        }
+        retorna especificacaoNpm(pacote.pacoteNpm, pacote.versao)
+    }
+
     instalarParaRealizacao(resolvido: Resolvido, realizacao: texto) {
         var pacote = resolvido.pacote
         se nao ehRealizacaoConhecida(realizacao) {
@@ -300,7 +333,7 @@ classe Instalador {
         }
 
         se realizacao == "node" e pacote.pacoteNpm != "" {
-            var especificacao = especificacaoNpm(pacote.pacoteNpm, pacote.versao)
+            var especificacao = isto.especificacaoNpmDe(pacote)
             isto.saida("  " + resolvido.nome + "@" + pacote.versao + " (node) → npm install " + especificacao)
             isto.executarNpm(["install", especificacao])
             retorna
@@ -312,7 +345,11 @@ classe Instalador {
             isto.clones.adicionar(diretorioPacotes() + "/" + realizacao + "/" + resolvido.nome + " " + pacote.tag + "@" + pacote.hashCommit)
             situacao = 1
         } senao {
-            situacao = isto.git.clonarCommit(pacote.urlRepositorio, isto.caminho(relativo), pacote.tag, pacote.hashCommit)
+            se ehPacoteLocal(pacote) {
+                situacao = isto.git.copiarDiretorio(isto.diretorioLocal(pacote), isto.caminho(relativo), isto.caminho(diretorioPacotes()))
+            } senao {
+                situacao = isto.git.clonarCommit(pacote.urlRepositorio, isto.caminho(relativo), pacote.tag, pacote.hashCommit)
+            }
         }
         se situacao == jaInstalado() {
             isto.saida("  " + resolvido.nome + "@" + pacote.versao + " (" + realizacao + ") já instalado")

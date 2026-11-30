@@ -7,6 +7,7 @@ importar { Versao, analisarVersao, compararVersoes, ErroVersaoInvalida } de "./s
 importar { Restricao, analisarRestricao, ErroRestricaoInvalida } de "./restricao"
 importar { PacoteRegistro, VersaoRegistro } de "./modelos"
 importar { Trava, PacoteTravado, nomeArquivoTrava } de "./trava"
+importar { Origem, FonteOrigens, ehOrigem, analisarOrigem, ehNomePacoteSeguro, prefixoLocal, ErroOrigem } de "./origem"
 importar { ClienteRegistro, ErroRegistro } de "./registro"
 
 classe ErroResolucao herda Excecao {
@@ -179,11 +180,16 @@ classe Pendente {
     nome: texto
     restricao: texto
     requerente: texto
+    // Só a raiz e pacotes locais podem usar local://, relativo a `baseLocal`.
+    aceitaLocal: lógico
+    baseLocal: texto
 
     construtor(nome: texto, restricao: texto, requerente: texto) {
         isto.nome = nome
         isto.restricao = restricao
         isto.requerente = requerente
+        isto.aceitaLocal = falso
+        isto.baseLocal = ""
     }
 }
 
@@ -249,9 +255,12 @@ funcao escolherVersao(nome: texto, versoes: VersaoRegistro[], restricao: Restric
     var versaoTravada = ""
     se travado.contem(nome) {
         var travada: PacoteTravado = travado.obter(nome)
-        versaoTravada = travada.versao
+        // Uma trava de outra origem não diz nada sobre a versão do registro.
+        se travada.origem == "" {
+            versaoTravada = travada.versao
+        }
         para cada versao em versoes {
-            se versao.versao == travada.versao e versao.publicada() e versao.hashCommit != travada.hashCommit {
+            se versao.versao == versaoTravada e versao.publicada() e versao.hashCommit != travada.hashCommit {
                 falhar ErroResolucao("a versão " + travada.versao + " de '" + nome + "' está fixada no commit " + abreviar(travada.hashCommit) + " no " + nomeArquivoTrava() + ", mas o registro informa o commit " + abreviar(versao.hashCommit) + "; versões publicadas são imutáveis, então isso pode indicar adulteração. Verifique antes de remover a entrada do " + nomeArquivoTrava())
             }
         }
@@ -303,6 +312,35 @@ funcao pacoteTravadoDe(escolhida: VersaoRegistro, pacote: PacoteRegistro): Pacot
     retorna travado
 }
 
+// A origem exigida por uma dependência. Falha se ela for inválida ou não for permitida.
+funcao origemExigida(atual: Pendente, exigencia: texto): Origem {
+    se nao ehNomePacoteSeguro(atual.nome) {
+        falhar ErroResolucao(exigencia + ": nome de pacote inválido")
+    }
+    var origem = Origem("", falso)
+    tente {
+        origem = analisarOrigem(atual.restricao, atual.baseLocal)
+    } pegue (erro: ErroOrigem) {
+        falhar ErroResolucao(exigencia + ": " + erro.mensagem)
+    }
+    se origem.ehLocal e nao atual.aceitaLocal {
+        falhar ErroResolucao(exigencia + ": só o projeto e pacotes locais podem depender de " + prefixoLocal())
+    }
+    retorna origem
+}
+
+// O pacote de uma origem. O do GitHub fixado no pacoteca.trava é mantido enquanto a origem
+// declarada for a mesma; o local é sempre relido.
+funcao buscarOrigem(nome: texto, origem: Origem, origens: FonteOrigens, travado: Trava): PacoteTravado {
+    se nao origem.ehLocal e travado.contem(nome) {
+        var travada: PacoteTravado = travado.obter(nome)
+        se travada.origem == origem.canonica {
+            retorna travada
+        }
+    }
+    retorna origens.buscar(nome, origem)
+}
+
 // Escolhe uma versão para cada pacote alcançável a partir das dependências raiz
 // (nome → restrição).
 //
@@ -313,7 +351,10 @@ funcao pacoteTravadoDe(escolhida: VersaoRegistro, pacote: PacoteRegistro): Pacot
 //
 // Se `travado` fixa uma versão cujo commit difere do commit publicado no registro, a
 // resolução falha: versões publicadas são imutáveis, então isso indica adulteração.
-funcao resolver(fonte: Fonte, raiz: dicionário, travado: Trava): Resultado {
+//
+// Uma dependência com origem (local:// ou github://) não passa pela `fonte`: o manifesto vem
+// de `origens`. Restrições de versão de outros pacotes precisam aceitar a versão dele.
+funcao resolver(fonte: Fonte, origens: FonteOrigens, raiz: dicionário, travado: Trava): Resultado {
     var resultado = Resultado()
     // nome → PacoteRegistro / ListaVersoes
     var cachePacotes: dicionário = {}
@@ -323,7 +364,9 @@ funcao resolver(fonte: Fonte, raiz: dicionário, travado: Trava): Resultado {
     var nomesRaiz: texto[] = nomesOrdenados(raiz)
     para cada nome em nomesRaiz {
         var restricaoRaiz: texto = raiz[nome]
-        fila.adicionar(Pendente(nome, restricaoRaiz, "pacoteca.jsonc"))
+        var pendenteRaiz = Pendente(nome, restricaoRaiz, "pacoteca.jsonc")
+        pendenteRaiz.aceitaLocal = verdadeiro
+        fila.adicionar(pendenteRaiz)
     }
 
     var posicao = 0
@@ -331,58 +374,89 @@ funcao resolver(fonte: Fonte, raiz: dicionário, travado: Trava): Resultado {
         var atual: Pendente = fila[posicao]
         posicao = posicao + 1
 
-        var restricao = Restricao("")
-        tente {
-            restricao = analisarRestricao(atual.restricao)
-        } pegue (erro: ErroRestricaoInvalida) {
-            falhar ErroResolucao(atual.requerente + " exige '" + atual.nome + "': " + erro.mensagem)
-        }
+        var temOrigem: lógico = ehOrigem(atual.restricao)
         var exigencia = atual.requerente + " exige " + atual.nome + " " + textoRestricao(atual.restricao)
+        var origem = Origem("", falso)
+        var restricao = Restricao("")
+        se temOrigem {
+            origem = origemExigida(atual, exigencia)
+        } senao {
+            tente {
+                restricao = analisarRestricao(atual.restricao)
+            } pegue (erro: ErroRestricaoInvalida) {
+                falhar ErroResolucao(atual.requerente + " exige '" + atual.nome + "': " + erro.mensagem)
+            }
+        }
 
         se resultado.contem(atual.nome) {
             var escolhido: Resolvido = resultado.obter(atual.nome)
             escolhido.requeridoPor.adicionar(exigencia)
             var versaoEscolhida: texto = escolhido.pacote.versao
-            se nao versaoSatisfaz(restricao, versaoEscolhida) {
+            var origemEscolhida: texto = escolhido.pacote.origem
+            var atendida = falso
+            se temOrigem {
+                atendida = origemEscolhida == origem.canonica
+            } senao {
+                atendida = versaoSatisfaz(restricao, versaoEscolhida)
+            }
+            se nao atendida {
+                se origemEscolhida != "" {
+                    versaoEscolhida = versaoEscolhida + " (" + origemEscolhida + ")"
+                }
                 falhar ErroConflito(atual.nome, versaoEscolhida, escolhido.requeridoPor)
             }
         } senao {
-            se nao cachePacotes.contem(atual.nome) {
+            var travadoEscolhido = PacoteTravado("", "")
+            var nivel = ""
+            se temOrigem {
                 tente {
-                    cachePacotes[atual.nome] = fonte.buscarPacote(atual.nome)
-                } pegue (erro: ErroFonte) {
-                    falhar ErroResolucao("pacote '" + atual.nome + "' (" + exigencia + ") não encontrado no registro: " + erro.mensagem)
+                    travadoEscolhido = buscarOrigem(atual.nome, origem, origens, travado)
+                } pegue (erro: ErroOrigem) {
+                    falhar ErroResolucao(exigencia + ": " + erro.mensagem)
                 }
-            }
-            var pacote: PacoteRegistro = cachePacotes[atual.nome]
+            } senao {
+                se nao cachePacotes.contem(atual.nome) {
+                    tente {
+                        cachePacotes[atual.nome] = fonte.buscarPacote(atual.nome)
+                    } pegue (erro: ErroFonte) {
+                        falhar ErroResolucao("pacote '" + atual.nome + "' (" + exigencia + ") não encontrado no registro: " + erro.mensagem)
+                    }
+                }
+                var pacote: PacoteRegistro = cachePacotes[atual.nome]
 
-            se nao cacheVersoes.contem(atual.nome) {
+                se nao cacheVersoes.contem(atual.nome) {
+                    tente {
+                        var lista = ListaVersoes()
+                        lista.itens = fonte.listarVersoes(atual.nome)
+                        cacheVersoes[atual.nome] = lista
+                    } pegue (erro: ErroFonte) {
+                        falhar ErroResolucao("erro ao listar versões de '" + atual.nome + "': " + erro.mensagem)
+                    }
+                }
+                var listaVersoes: ListaVersoes = cacheVersoes[atual.nome]
+                var versoes: VersaoRegistro[] = listaVersoes.itens
+
+                var escolhida = VersaoRegistro("")
                 tente {
-                    var lista = ListaVersoes()
-                    lista.itens = fonte.listarVersoes(atual.nome)
-                    cacheVersoes[atual.nome] = lista
-                } pegue (erro: ErroFonte) {
-                    falhar ErroResolucao("erro ao listar versões de '" + atual.nome + "': " + erro.mensagem)
+                    escolhida = escolherVersao(atual.nome, versoes, restricao, travado)
+                } pegue (erro: ErroResolucao) {
+                    falhar ErroResolucao(exigencia + ": " + erro.mensagem)
                 }
-            }
-            var listaVersoes: ListaVersoes = cacheVersoes[atual.nome]
-            var versoes: VersaoRegistro[] = listaVersoes.itens
-
-            var escolhida = VersaoRegistro("")
-            tente {
-                escolhida = escolherVersao(atual.nome, versoes, restricao, travado)
-            } pegue (erro: ErroResolucao) {
-                falhar ErroResolucao(exigencia + ": " + erro.mensagem)
+                travadoEscolhido = pacoteTravadoDe(escolhida, pacote)
+                nivel = escolhida.nivelVerificacao
             }
 
-            var resolvido = Resolvido(atual.nome, pacoteTravadoDe(escolhida, pacote), escolhida.nivelVerificacao)
+            var resolvido = Resolvido(atual.nome, travadoEscolhido, nivel)
             resolvido.requeridoPor.adicionar(exigencia)
             resultado.resolvidos[atual.nome] = resolvido
 
-            var dependencias: texto[] = nomesOrdenados(escolhida.dependencias)
+            var dependencias: texto[] = nomesOrdenados(travadoEscolhido.dependencias)
             para cada dependencia em dependencias {
-                var restricaoDependencia: texto = escolhida.dependencias[dependencia]
-                fila.adicionar(Pendente(dependencia, restricaoDependencia, atual.nome + "@" + escolhida.versao))
+                var restricaoDependencia: texto = travadoEscolhido.dependencias[dependencia]
+                var pendente = Pendente(dependencia, restricaoDependencia, atual.nome + "@" + travadoEscolhido.versao)
+                pendente.aceitaLocal = origem.ehLocal
+                pendente.baseLocal = origem.diretorio
+                fila.adicionar(pendente)
             }
         }
     }

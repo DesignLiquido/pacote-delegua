@@ -8,6 +8,11 @@
 
 importar { analisarJsonc, campoTexto, lerListaTexto, lerDicionarioTexto } de "./jsonc"
 
+// O arquivo que declara o pacote e suas dependências.
+funcao nomeManifesto(): texto {
+    retorna "pacoteca.jsonc"
+}
+
 // Parâmetro de uma função exportada. `tipoDado` vem do campo JSON "tipo" (`tipo` é
 // palavra reservada).
 classe Argumento {
@@ -44,7 +49,7 @@ classe PacotecaJsonc {
     descricao: texto
     versao: texto
     realizacoes: texto[]
-    // nome do pacote → restrição de versão
+    // nome do pacote → restrição de versão ou origem (veja origem.delegua)
     dependencias: dicionário
     simbolos: Simbolo[]
     pontoDeEntrada: texto
