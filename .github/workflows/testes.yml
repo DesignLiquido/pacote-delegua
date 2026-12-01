@@ -7,6 +7,9 @@ on:
   pull_request:
     branches:
       - principal
+  # Os pacotes do fluxo de ponta a ponta vêm dos ramos padrão de outros repositórios.
+  schedule:
+    - cron: '17 9 * * 1'
   workflow_dispatch:
     inputs:
       origem:
@@ -49,7 +52,7 @@ jobs:
       - name: LLVM ${{ env.LLVM_VERSION_MAJOR }}, clang e libcurl
         run: |
           sudo apt-get update
-          sudo apt-get install -y wget gnupg lsb-release software-properties-common ninja-build libcurl4-openssl-dev
+          sudo apt-get install -y wget gnupg lsb-release software-properties-common ninja-build libcurl4-openssl-dev libssl-dev
           wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/llvm-archive-keyring.gpg
           echo "deb [signed-by=/usr/share/keyrings/llvm-archive-keyring.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-${{ env.LLVM_VERSION_MAJOR }} main" | sudo tee /etc/apt/sources.list.d/llvm.list
           sudo apt-get update
@@ -106,3 +109,60 @@ jobs:
         run: |
           delegua-llvm fontes/pacote.delegua -o pacote
           PACOTECA_URL=http://127.0.0.1:1 fontes/pacote --help | head -1
+
+      - name: Checkout do delegua-delegua
+        uses: actions/checkout@v4
+        with:
+          repository: DesignLiquido/delegua-delegua
+          path: delegua-delegua
+
+      - name: Compilação do deldel
+        working-directory: delegua-delegua
+        run: delegua-llvm
+
+      - name: Programas usados no fluxo
+        run: |
+          mkdir programas
+          cp fontes/pacote delegua-delegua/fontes/deldel programas/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programas
+          path: programas/
+          if-no-files-found: error
+
+  fluxo:
+    name: Projeto Líquido (${{ matrix.interpretador }})
+    needs: testes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        interpretador: [delegua, deldel]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: programas
+          path: programas
+
+      - name: Interpretador
+        run: |
+          chmod +x programas/*
+          if [ "${{ matrix.interpretador }}" = delegua ]; then
+            npm install --global --no-audit --no-fund delegua
+            npm ls --global delegua
+          else
+            echo "$PWD/programas" >> $GITHUB_PATH
+          fi
+
+      - name: Fluxo
+        run: testes/fluxo.sh programas/pacote ${{ matrix.interpretador }}

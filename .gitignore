@@ -7,5 +7,8 @@
 *.obj
 testes/*.teste
 
+# Executáveis de publicação (ferramentas/compilar-binarios.sh)
+binarios/
+
 # Temporários dos testes
 testes/tmp-*/
