@@ -75,13 +75,19 @@ O binário fica em `fontes/pacote` (`fontes/pacote.exe` no Windows).
 
 A URL da pacoteca-api vem da variável `PACOTECA_URL` (padrão: `https://pacoteca-api.herokuapp.com`). O `git` precisa estar instalado e no PATH, e o `npm` para pacotes com `pacoteNpm`.
 
+### Executáveis de publicação
+
+`ferramentas/compilar-binarios.sh` compila, com o [zig](https://ziglang.org), os executáveis de Linux, macOS e Windows (amd64 e arm64) em `binarios/`. No Linux e no macOS, eles usam a libcurl do sistema. O fluxo de trabalho `Binários` faz o mesmo e verifica cada um no seu sistema; com uma tag `vX.Y.Z` igual à versão de `fontes/cli.delegua`, cria um lançamento em rascunho.
+
 ## Testes
 
 ```sh
-testes/executar.sh
+testes/executar.sh                        # testes de unidade
+testes/fluxo.sh fontes/pacote delegua     # projeto Líquido de ponta a ponta (ou deldel)
+testes/binario.sh binarios/pacote-linux-amd64
 ```
 
-O script compila e executa cada `testes/*.teste.delegua`. Ele também inicia uma pacoteca-api falsa (`testes/servidor-registro.js`, que precisa do Node.js) para os testes do cliente do registro. A variável `ILC` escolhe o compilador; o padrão é o comando `delegua-llvm`, instalado pelo pacote npm. Para usar um delegua-llvm local:
+O primeiro script compila e executa cada `testes/*.teste.delegua`. Ele também inicia uma pacoteca-api falsa (`testes/servidor-registro.js`, que precisa do Node.js) para os testes do cliente do registro. A variável `ILC` escolhe o compilador; o padrão é o comando `delegua-llvm`, instalado pelo pacote npm. Para usar um delegua-llvm local:
 
 ```sh
 ILC="npx ts-node /caminho/delegua-llvm/fontes/ilc.ts" testes/executar.sh
