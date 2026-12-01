@@ -57,10 +57,27 @@ classe Trava {
     formato: inteiro
     // nome do pacote → PacoteTravado
     pacotes: dicionário
+    // Nomes liberados: continuam na trava, mas a resolução não precisa manter a versão deles.
+    // Não são gravados.
+    liberados: dicionário
 
     construtor() {
         isto.formato = formatoAtualTrava()
         isto.pacotes = {}
+        isto.liberados = {}
+    }
+
+    // Deixa a resolução escolher outra versão (ou commit) para o pacote.
+    liberar(nome: texto) {
+        isto.liberados[nome] = "sim"
+    }
+
+    // Indica se a resolução deve manter o pacote como está na trava.
+    fixa(nome: texto): lógico {
+        se isto.liberados.contem(nome) {
+            retorna falso
+        }
+        retorna isto.pacotes.contem(nome)
     }
 
     definir(nome: texto, pacote: PacoteTravado) {

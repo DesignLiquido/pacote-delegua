@@ -64,10 +64,11 @@ v.contem(ultimaRequisicao(url), "\"url\":\"/pacotes/a%20b\"", "nome codificado n
 
 // 404 em leitura vira "não encontrado"
 v.igual(erroAoBuscar(anonimo, "nada"), "404: não encontrado", "pacote inexistente")
-// 500 sem JSON
-v.igual(erroAoBuscar(anonimo, "quebrado"), "500: API retornou erro 500: ", "erro sem corpo JSON")
+// Erros sem JSON não vêm da pacoteca-api: o registro está indisponível.
+v.contem(erroAoBuscar(anonimo, "quebrado"), "0: registro indisponível em " + url + " (resposta inesperada, código 500)", "erro sem corpo JSON")
+v.contem(erroAoBuscar(anonimo, "desativado"), "(resposta inesperada, código 404)", "404 sem corpo JSON não é pacote ausente")
 // Servidor inacessível
-v.contem(erroAoBuscar(ClienteRegistro("http://127.0.0.1:1", ""), "mat"), "0: erro ao conectar à API", "servidor inacessível")
+v.contem(erroAoBuscar(ClienteRegistro("http://127.0.0.1:1", ""), "mat"), "0: registro indisponível em http://127.0.0.1:1", "servidor inacessível")
 
 // listarPacotes
 var todos: PacoteRegistro[] = anonimo.listarPacotes("")
@@ -115,6 +116,9 @@ v.igual(nomes.juntar(","), "fisica,mat", "resolução busca as dependências no 
 var matResolvido: Resolvido = resultado.obter("mat")
 v.igual(matResolvido.pacote.versao + " " + matResolvido.pacote.urlRepositorio, "1.1.0 https://github.com/org/mat", "versão e URL vindas do registro")
 
+var raizDesativada: dicionário = {}
+raizDesativada["desativado"] = "*"
+
 funcao erroAoResolver(fonte: Fonte, raiz: dicionário): texto {
     tente {
         resolver(fonte, BuscadorOrigens("", ClienteGit()), raiz, Trava())
@@ -126,5 +130,6 @@ funcao erroAoResolver(fonte: Fonte, raiz: dicionário): texto {
 var raizInexistente: dicionário = {}
 raizInexistente["nada"] = "*"
 v.contem(erroAoResolver(fonte, raizInexistente), "pacote 'nada' (pacoteca.jsonc exige nada *) não encontrado no registro: não encontrado", "pacote ausente no registro")
+v.contem(erroAoResolver(fonte, raizDesativada), "não foi possível consultar o pacote 'desativado'", "registro indisponível na resolução")
 
 v.finalizar()

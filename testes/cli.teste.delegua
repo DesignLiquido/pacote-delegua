@@ -2,7 +2,7 @@
 // análise de opções. A linha de comando roda no mesmo processo (Cli.executar), contra a
 // pacoteca-api falsa de testes/servidor-registro.js, com um diretório pessoal temporário.
 importar { Verificador } de "./verificador"
-importar { Cli, ehTagValida, larguraTexto, preencher, analisarArgumentos } de "../fontes/cli"
+importar { Cli, versaoPrograma, ehTagValida, larguraTexto, preencher, analisarArgumentos } de "../fontes/cli"
 importar { lerTrava, PacoteTravado } de "../fontes/trava"
 importar { caminhoToken } de "../fontes/autenticacao"
 
@@ -156,6 +156,19 @@ v.verificar(cliNome.executar(["iniciar", "--nome", "a b"]) == 1, "nome inválido
 v.contem(cliNome.textoErros, "nome inválido", "mensagem de nome inválido")
 v.verificar(cliNome.executar(["iniciar", "-n", "outro"]) == 0, "iniciar com nome")
 
+// atualizar e remover
+var cliAtualizar = novaCli(url, projetoNovo, pessoalSemToken)
+v.verificar(cliAtualizar.executar(["atualizar", "-r", "node"]) == 0, "atualizar: " + cliAtualizar.textoErros)
+v.contem(cliAtualizar.textoSaida, "Tudo já está atualizado.", "nada a atualizar")
+v.verificar(cliAtualizar.executar(["atualizar", "nada"]) == 1, "atualizar pacote que não está na trava falha")
+v.contem(cliAtualizar.textoErros, "'nada' não está no pacoteca.trava", "mensagem do atualizar")
+v.verificar(cliAtualizar.executar(["remover"]) == 1, "remover sem nome falha")
+v.verificar(cliAtualizar.executar(["remover", "nada"]) == 1, "remover dependência não declarada falha")
+v.verificar(cliAtualizar.executar(["remover", "saudacao"]) == 0, "remover: " + cliAtualizar.textoErros)
+var textoRemovido: texto = arquivos.lerTexto(manifestoNovo)
+v.contem(textoRemovido, "\"dependencias\": {}", "dependência removida do manifesto")
+v.verificar(nao arquivos.existe(arquivos.juntarCaminhos(arquivos.juntarCaminhos(arquivos.juntarCaminhos(projetoNovo, "pacotes"), "node"), "saudacao")), "pacote apagado")
+
 // TestPublicarVersaoUsaNomeDoManifesto
 var pessoalToken = pessoalComToken("pessoal-token", "token-teste")
 var projetoPublicar = diretorioTeste("publicar")
@@ -217,6 +230,12 @@ v.contem(cliInfo.textoSaida, "  2.0.0 (não publicada: sem tag)", "versão não 
 var cliInfoAusente = novaCli(url, "", pessoalSemToken)
 v.verificar(cliInfoAusente.executar(["info", "nada"]) == 1, "info de pacote ausente falha")
 v.contem(cliInfoAusente.textoErros, "pacote 'nada' não encontrado", "mensagem do info ausente")
+var cliInfoIndisponivel = novaCli(url, "", pessoalSemToken)
+v.verificar(cliInfoIndisponivel.executar(["info", "desativado"]) == 1, "info com registro indisponível falha")
+v.contem(cliInfoIndisponivel.textoErros, "registro indisponível", "mensagem do registro indisponível")
+var cliVersao = novaCli(url, "", pessoalSemToken)
+v.verificar(cliVersao.executar(["--version"]) == 0 e cliVersao.executar(["-v"]) == 0, "--version e -v")
+v.contem(cliVersao.textoSaida, "pacote " + versaoPrograma(), "versão exibida")
 
 // autenticar --token, publicar e sincronizar
 var pessoalNovo = pessoalComToken("pessoal-novo", "")

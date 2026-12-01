@@ -1,4 +1,4 @@
-// Comandos da linha de comando: iniciar, instalar, executar, buscar, info, autenticar, publicar, sincronizar e
+// Comandos da linha de comando: iniciar, instalar, atualizar, remover, executar, buscar, info, autenticar, publicar, sincronizar e
 // publicar-versao.
 //
 // Porte de interno/comandos do pacote-go, que usa a biblioteca cobra. Aqui as opções são
@@ -9,7 +9,7 @@
 importar { PacoteRegistro, VersaoRegistro, PacotecaJsonc, lerPacotecaJsonc, nomeManifesto } de "./modelos"
 importar { ErroJsonc } de "./jsonc"
 importar { novoManifesto, gravarManifesto, ehNomeManifestoValido } de "./manifesto"
-importar { ClienteRegistro } de "./registro"
+importar { ClienteRegistro, ErroRegistro } de "./registro"
 importar { FonteRegistro } de "./resolvedor"
 importar { Instalador, OpcoesInstalacao } de "./instalador"
 importar { Executavel, encontrarProjeto, listarExecutaveis, encontrarExecutavel, executarComandoInstalado, interpretadorPadrao } de "./executaveis"
@@ -19,6 +19,11 @@ classe ErroCli herda Excecao {
     construtor(mensagem: texto) {
         super.construtor(mensagem)
     }
+}
+
+// Versão deste programa.
+funcao versaoPrograma(): texto {
+    retorna "0.1.0"
 }
 
 funcao urlApiPadrao(): texto {
@@ -128,6 +133,9 @@ funcao opcoesDoComando(comando: texto): texto[] {
     se comando == "instalar" {
         retorna ["realizacao:r:s", "congelado::n"]
     }
+    se comando == "atualizar" {
+        retorna ["realizacao:r:s"]
+    }
     se comando == "executar" {
         retorna ["diretorio:d:s"]
     }
@@ -229,7 +237,7 @@ funcao analisarArgumentos(comando: texto, argumentos: texto[]): ArgumentosComand
 }
 
 funcao ajudaGeral(): texto {
-    retorna "pacote é o cliente oficial do registro de pacotes Delégua.\n\nPermite instalar, buscar, publicar e gerenciar pacotes para todas as\nrealizações da linguagem: node, llvm e cgd.\n\nUso:\n  pacote <comando> [argumentos] [opções]\n\nComandos:\n  iniciar          Cria um pacoteca.jsonc no diretório atual\n  instalar         Instala pacotes Delégua\n  executar         Executa um comando de um pacote instalado\n  buscar           Busca pacotes no registro\n  info             Exibe informações detalhadas de um pacote\n  autenticar       Autentica com o GitHub para operações de publicação\n  publicar         Registra um repositório GitHub como pacote Delégua\n  sincronizar      Re-busca o pacoteca.jsonc e atualiza os metadados no registro\n  publicar-versao  Publica uma versão do pacote a partir de uma tag do repositório\n\nUse \"pacote <comando> --help\" para mais informações sobre um comando."
+    retorna "pacote é o cliente oficial do registro de pacotes Delégua.\n\nPermite instalar, buscar, publicar e gerenciar pacotes para todas as\nrealizações da linguagem: node, llvm e cgd.\n\nUso:\n  pacote <comando> [argumentos] [opções]\n\nComandos:\n  iniciar          Cria um pacoteca.jsonc no diretório atual\n  instalar         Instala pacotes Delégua\n  atualizar        Atualiza as dependências dentro do que o pacoteca.jsonc permite\n  remover          Remove uma dependência do projeto\n  executar         Executa um comando de um pacote instalado\n  buscar           Busca pacotes no registro\n  info             Exibe informações detalhadas de um pacote\n  autenticar       Autentica com o GitHub para operações de publicação\n  publicar         Registra um repositório GitHub como pacote Delégua\n  sincronizar      Re-busca o pacoteca.jsonc e atualiza os metadados no registro\n  publicar-versao  Publica uma versão do pacote a partir de uma tag do repositório\n\nOpções:\n  -v, --version    Exibe a versão do pacote\n\nUse \"pacote <comando> --help\" para mais informações sobre um comando."
 }
 
 funcao ajudaComando(comando: texto): texto {
@@ -237,7 +245,13 @@ funcao ajudaComando(comando: texto): texto {
         retorna "Cria um pacoteca.jsonc no diretório atual.\n\nUso:\n  pacote iniciar [opções]\n\nOpções:\n  -n, --nome <nome>  nome do projeto (padrão: nome do diretório)\n\nExemplos:\n  pacote iniciar\n  pacote iniciar --nome meu-projeto"
     }
     se comando == "instalar" {
-        retorna "Instala pacotes Delégua a partir do registro.\n\nSem argumentos, instala as dependências declaradas no pacoteca.jsonc local e as\ndependências delas. Com o nome de um pacote, instala aquele pacote (e as dependências\ndele), opcionalmente com uma restrição de versão, e o acrescenta às dependências do\npacoteca.jsonc.\n\nAs versões escolhidas, com o commit exato de cada uma, ficam no pacoteca.trava.\nInstalações seguintes reutilizam essas versões enquanto elas atenderem ao pacoteca.jsonc.\nVersione o pacoteca.trava junto com o projeto.\n\nRestrições aceitas: 1.2.3, ^1.2.0, ~1.2.0, >=1.0.0 <2.0.0, 1.x, *, ^1.0.0 || ^2.0.0\n\nNo lugar da restrição, uma dependência pode indicar de onde o pacote vem:\n  local://caminho/do/pacote               diretório local (relativo à raiz do projeto)\n  github://dono/repositorio[#referencia]  GitHub; referencia é uma tag, ramo ou commit\n\nUso:\n  pacote instalar [nome[@restricao]] [opções]\n\nOpções:\n  -r, --realizacao <nome>  realização alvo: node, llvm ou cgd (padrão: todas suportadas por cada pacote)\n      --congelado          falha se o pacoteca.trava precisar mudar, em vez de atualizá-lo\n\nExemplos:\n  pacote instalar\n  pacote instalar matematica\n  pacote instalar matematica@^1.2.0\n  pacote instalar matematica --realizacao llvm\n  pacote instalar liquido@github://DesignLiquido/liquido-delegua\n  pacote instalar --congelado          # em CI: falha se o pacoteca.trava precisar mudar"
+        retorna "Instala pacotes Delégua a partir do registro.\n\nSem argumentos, instala as dependências declaradas no pacoteca.jsonc local e as\ndependências delas. Com o nome de um pacote, instala aquele pacote (e as dependências\ndele), opcionalmente com uma restrição de versão, e o acrescenta às dependências do\npacoteca.jsonc.\n\nAs versões escolhidas, com o commit exato de cada uma, ficam no pacoteca.trava.\nInstalações seguintes reutilizam essas versões enquanto elas atenderem ao pacoteca.jsonc.\nVersione o pacoteca.trava junto com o projeto.\n\nRestrições aceitas: 1.2.3, ^1.2.0, ~1.2.0, >=1.0.0 <2.0.0, 1.x, *, ^1.0.0 || ^2.0.0\n\nNo lugar da restrição, uma dependência pode indicar de onde o pacote vem:\n  local://caminho/do/pacote               diretório local (relativo à raiz do projeto)\n  github://dono/repositorio[#referencia]  GitHub; referencia é uma tag, ramo ou commit\n\nUso:\n  pacote instalar [nome[@restricao]] [opções]\n\nOpções:\n  -r, --realizacao <nome>  realização alvo: node, llvm ou cgd (padrão: as do pacoteca.jsonc; sem elas, todas)\n      --congelado          falha se o pacoteca.trava precisar mudar, em vez de atualizá-lo\n\nExemplos:\n  pacote instalar\n  pacote instalar matematica\n  pacote instalar matematica@^1.2.0\n  pacote instalar matematica --realizacao llvm\n  pacote instalar liquido@github://DesignLiquido/liquido-delegua\n  pacote instalar --congelado          # em CI: falha se o pacoteca.trava precisar mudar"
+    }
+    se comando == "atualizar" {
+        retorna "Atualiza as dependências para a versão mais recente que o pacoteca.jsonc permite (ou, para\ndependências github://, para o commit mais recente da tag ou do ramo), e o pacoteca.trava.\n\nSem argumentos, atualiza todas. Com o nome de um pacote, só aquele.\n\nUso:\n  pacote atualizar [nome] [opções]\n\nOpções:\n  -r, --realizacao <nome>  realização alvo: node, llvm ou cgd (padrão: as do pacoteca.jsonc; sem elas, todas)"
+    }
+    se comando == "remover" {
+        retorna "Remove uma dependência do pacoteca.jsonc e do pacoteca.trava, e apaga de pacotes/ o que só ela\nusava. Diretórios com alterações locais são mantidos.\n\nUso:\n  pacote remover <nome>"
     }
     se comando == "executar" {
         retorna "Executa um comando de um pacote instalado em pacotes/.\n\nSem argumentos, lista os comandos disponíveis. Os argumentos depois do nome do comando\nsão repassados a ele.\n\nO comando roda no diretório atual, com o interpretador da variável PACOTE_INTERPRETADOR;\nsem ela, com o deldel, se estiver no PATH, e senão com o delegua.\n\nUso:\n  pacote executar [opções] [comando] [argumentos]\n\nOpções:\n  -d, --diretorio <caminho>  projeto onde procurar os pacotes (padrão: diretório atual e seus pais)\n\nExemplos:\n  pacote executar\n  pacote executar liquido servir"
@@ -261,7 +275,7 @@ funcao ajudaComando(comando: texto): texto {
 }
 
 funcao ehComando(nome: texto): lógico {
-    var comandos: texto[] = ["iniciar", "instalar", "executar", "buscar", "info", "autenticar", "publicar", "sincronizar", "publicar-versao"]
+    var comandos: texto[] = ["iniciar", "instalar", "atualizar", "remover", "executar", "buscar", "info", "autenticar", "publicar", "sincronizar", "publicar-versao"]
     para cada comando em comandos {
         se comando == nome {
             retorna verdadeiro
@@ -339,6 +353,10 @@ classe Cli {
             isto.saida(ajudaGeral())
             retorna 0
         }
+        se comando == "--version" ou comando == "-v" ou comando == "versao" {
+            isto.saida("pacote " + versaoPrograma())
+            retorna 0
+        }
         se nao ehComando(comando) {
             isto.erro("Erro: comando desconhecido \"" + comando + "\" para \"pacote\"")
             isto.erro("Use \"pacote --help\" para ver os comandos.")
@@ -385,6 +403,16 @@ classe Cli {
         }
         se comando == "instalar" {
             isto.exigirPosicionais(argumentos, 0, 1)
+            isto.instalar(argumentos)
+            retorna
+        }
+        se comando == "atualizar" {
+            isto.exigirPosicionais(argumentos, 0, 1)
+            isto.instalar(argumentos)
+            retorna
+        }
+        se comando == "remover" {
+            isto.exigirPosicionais(argumentos, 1, 1)
             isto.instalar(argumentos)
             retorna
         }
@@ -446,6 +474,7 @@ classe Cli {
         isto.saida(nomeManifesto() + " criado para '" + nome + "'.")
     }
 
+    // Comandos instalar, atualizar e remover.
     instalar(argumentos: ArgumentosComando) {
         var opcoes = OpcoesInstalacao()
         opcoes.realizacao = argumentos.valor("realizacao")
@@ -456,11 +485,22 @@ classe Cli {
         instalador.git.silencioso = isto.gitSilencioso
         instalador.imprimir = isto.imprimir
         tente {
-            se argumentos.posicionais.tamanho() == 0 {
-                instalador.instalarDependencias()
+            var especificacao = ""
+            se argumentos.posicionais.tamanho() > 0 {
+                especificacao = argumentos.posicionais[0]
+            }
+            se argumentos.comando == "atualizar" {
+                instalador.atualizar(especificacao)
             } senao {
-                var especificacao: texto = argumentos.posicionais[0]
-                instalador.instalarPacote(especificacao)
+                se argumentos.comando == "remover" {
+                    instalador.removerPacote(especificacao)
+                } senao {
+                    se argumentos.posicionais.tamanho() == 0 {
+                        instalador.instalarDependencias()
+                    } senao {
+                        instalador.instalarPacote(especificacao)
+                    }
+                }
             }
         } finalmente {
             // A saída do instalador faz parte da saída do comando.
@@ -528,8 +568,11 @@ classe Cli {
         var pacote = PacoteRegistro("", "")
         tente {
             pacote = cliente.buscarPacote(nome)
-        } pegue (erro: Excecao) {
-            falhar ErroCli("pacote '" + nome + "' não encontrado")
+        } pegue (erro: ErroRegistro) {
+            se erro.codigoStatus == 404 {
+                falhar ErroCli("pacote '" + nome + "' não encontrado")
+            }
+            falhar ErroCli(erro.mensagem)
         }
 
         var descricao = pacote.descricao

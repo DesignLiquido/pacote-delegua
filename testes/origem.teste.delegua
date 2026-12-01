@@ -181,6 +181,8 @@ var local2 = novoInstalador("app", vazia)
 local2.opcoes.congelado = verdadeiro
 v.igual(erroAoInstalar(local2, ""), "", "--congelado com pacote local")
 v.contem(local2.textoSaida, "a@1.2.0 (llvm) já instalado", "cópia igual não é refeita")
+var entradasRefeitas: texto[] = arquivos.listarDiretorio(caminhoTeste("app/pacotes/llvm"))
+v.igual(entradasRefeitas.juntar(","), "a,b", "diretórios temporários removidos quando já está instalado")
 escreverTeste("libs/a/a.delegua", "novo")
 v.igual(erroAoInstalar(novoInstalador("app", vazia), ""), "", "reinstalar após alterar a origem")
 v.igual(lerTeste("app/pacotes/llvm/a/a.delegua"), "novo", "cópia atualizada")
@@ -240,6 +242,22 @@ gh2.opcoes.congelado = verdadeiro
 v.igual(erroAoInstalar(gh2, ""), "", "--congelado com ramo que avançou")
 v.igual(lerTeste("proj/pacotes/llvm/gh/gh.delegua"), "um", "commit da trava instalado")
 
+// atualizar traz o commit novo do ramo; os repositórios temporários são apagados.
+var ghAtualizar = novoInstalador("proj", vazia)
+ghAtualizar.atualizar("")
+v.contem(ghAtualizar.textoSaida, "gh: 1.0.0 (", "mudança de commit relatada")
+v.igual(lerTeste("proj/pacotes/llvm/gh/gh.delegua"), "dois", "commit novo instalado")
+v.verificar(ghAtualizar.git.temporarios.tamanho() == 0, "temporários esquecidos")
+var remotoGh = ghAtualizar.git.lerArquivoRemoto(ghAtualizar.origens.urlGithub + "Dono/repo", "", "pacoteca.jsonc")
+var temporariosGh: texto[] = ghAtualizar.git.temporarios
+v.verificar(temporariosGh.tamanho() == 1, "repositório temporário registrado")
+var temporarioGh: texto = temporariosGh[0]
+v.verificar(arquivos.existe(temporarioGh), "repositório temporário existe até a limpeza")
+ghAtualizar.git.limparTemporarios()
+v.verificar(nao arquivos.existe(temporarioGh), "repositório temporário apagado")
+v.igual(remotoGh.hashCommit, segundo, "commit lido")
+v.igual(gitTeste(["remote", "get-url", "origin"], caminhoTeste("proj/pacotes/llvm/gh")), ghAtualizar.origens.urlGithub + "Dono/repo", "o clone aponta para a origem, e não para o temporário")
+
 // Outra referência: a trava não vale mais.
 escreverTeste("proj/pacoteca.jsonc", "{\"nome\": \"proj\", \"dependencias\": {\"gh\": \"github://Dono/repo#principal\"}}")
 var gh3 = novoInstalador("proj", vazia)
@@ -254,6 +272,20 @@ para cada referencia em refs {
 }
 v.contem(erroAoInstalar(novoInstalador("proj", vazia), "gh@github://Dono/repo#nada"), "referência 'nada'", "referência inexistente")
 v.contem(erroAoInstalar(novoInstalador("proj", vazia), "gh@github://Dono/nada"), "erro ao obter", "repositório inexistente")
+
+// Dependência tirada do manifesto: o pacote é apagado, se não tem alterações.
+escreverTeste("limpa/pacoteca.jsonc", "{\"nome\": \"limpa\", \"dependencias\": {\"gh\": \"github://Dono/repo\", \"a\": \"local://../libs/a\"}}")
+v.igual(erroAoInstalar(novoInstalador("limpa", vazia), ""), "", "instalar para limpar")
+escreverTeste("limpa/pacotes/llvm/manual/x.txt", "x")
+escreverTeste("limpa/pacotes/llvm/a/a.delegua", "editado")
+escreverTeste("limpa/pacoteca.jsonc", "{\"nome\": \"limpa\", \"dependencias\": {\"b\": \"local://../libs/b\"}}")
+var limpa = novoInstalador("limpa", vazia)
+v.igual(erroAoInstalar(limpa, ""), "", "instalar sem as dependências")
+v.verificar(nao existeTeste("limpa/pacotes/llvm/gh"), "pacote desnecessário apagado")
+v.igual(lerTeste("limpa/pacotes/llvm/a/a.delegua"), "editado", "pacote com alterações mantido")
+v.contem(limpa.textoSaida, "foi mantido", "aviso do pacote mantido")
+v.verificar(existeTeste("limpa/pacotes/llvm/b/b.delegua"), "dependência que continua necessária mantida")
+v.verificar(existeTeste("limpa/pacotes/llvm/manual/x.txt"), "diretório que não veio da trava é mantido")
 
 // Sem manifesto, a sugestão é a própria origem.
 arquivos.criarDiretorio(caminhoTeste("solto"))

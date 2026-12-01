@@ -80,7 +80,7 @@ funcao caminhoTrava(instalador: Instalador): texto {
 }
 
 // TestInstalarDependenciasTransitivas
-var transitivas = novoInstaladorTeste("transitivas", fonteExemplo("verificado"), "", "{\n  // comentário\n  \"nome\": \"app\", \"versao\": \"0.1.0\", \"realizacoes\": [\"node\"],\n  \"dependencias\": { \"web\": \"^1.0.0\" }\n}")
+var transitivas = novoInstaladorTeste("transitivas", fonteExemplo("verificado"), "", "{\n  // comentário\n  \"nome\": \"app\", \"versao\": \"0.1.0\",\n  \"dependencias\": { \"web\": \"^1.0.0\" }\n}")
 transitivas.instalarDependencias()
 var clonesTransitivas: texto[] = transitivas.clones
 var obtidos = clonesTransitivas.juntar("\n")
@@ -95,6 +95,25 @@ var travaTransitivas = lerTrava(caminhoTrava(transitivas))
 var nomesTrava: texto[] = travaTransitivas.nomes()
 var textoTravado: PacoteTravado = travaTransitivas.obter("texto")
 v.verificar(nomesTrava.tamanho() == 3 e textoTravado.hashCommit == "hash-2.0.1", "pacoteca.trava gravado")
+
+// As realizações do projeto limitam a instalação; --realizacao prevalece sobre elas.
+var manifestoNode = "{\"nome\": \"app\", \"realizacoes\": [\"node\"], \"dependencias\": {\"texto\": \"~2.0.0\"}}"
+var soProjeto = novoInstaladorTeste("realizacoes-projeto", fonteExemplo("verificado"), "", manifestoNode)
+soProjeto.instalarDependencias()
+var clonesProjeto: texto[] = soProjeto.clones
+v.igual(clonesProjeto.juntar("|"), "pacotes/node/texto v2.0.1@hash-2.0.1", "realizações do projeto")
+var travaProjeto = lerTrava(caminhoTrava(soProjeto))
+var textoProjeto: PacoteTravado = travaProjeto.obter("texto")
+var realizacoesTravadas: texto[] = textoProjeto.realizacoes
+v.verificar(realizacoesTravadas.tamanho() == 3, "a trava mantém todas as realizações do pacote")
+var foraProjeto = novoInstaladorTeste("realizacoes-opcao", fonteExemplo("verificado"), "llvm", manifestoNode)
+foraProjeto.instalarDependencias()
+var clonesFora: texto[] = foraProjeto.clones
+v.igual(clonesFora.juntar("|"), "pacotes/llvm/texto v2.0.1@hash-2.0.1", "--realizacao prevalece sobre as do projeto")
+var soCgd = novoInstaladorTeste("realizacoes-cgd", fonteExemplo("verificado"), "", "{\"nome\": \"app\", \"realizacoes\": [\"cgd\"], \"dependencias\": {\"json\": \"*\"}}")
+soCgd.instalarDependencias()
+v.contem(soCgd.textoSaida, "json@1.1.0 ignorado: não suporta as realizações do projeto (cgd)", "pacote sem realização do projeto")
+v.contem(erroAoInstalar(soCgd, "json"), "não suporta as realizações do projeto", "pedido explícito sem realização do projeto")
 
 // TestInstalarComRealizacao
 var soLlvm = novoInstaladorTeste("realizacao", fonteExemplo("verificado"), "llvm", "{\"nome\": \"app\", \"dependencias\": {\"web\": \"^1.0.0\"}}")
@@ -131,6 +150,35 @@ respeita.instalarDependencias()
 var clonesRespeita: texto[] = respeita.clones
 var primeiroClone: texto = clonesRespeita[0]
 v.contem(primeiroClone, "v2.0.1@hash-2.0.1", "mantém a 2.0.1 da trava, mesmo havendo 2.1.0")
+
+// atualizar ignora a versão da trava, dentro da restrição.
+var atualizado = novoInstaladorTeste("atualizar", fonteExemplo("verificado"), "", "{\"nome\": \"app\", \"dependencias\": {\"texto\": \"^2.0.0\"}}")
+gravarTrava(travaPrevia, caminhoTrava(atualizado))
+atualizado.atualizar("texto")
+v.contem(atualizado.textoSaida, "texto: 2.0.1 (hash-2.0.1) → 2.1.0 (hash-2.1.0)", "mudança relatada")
+var travaAtualizada = lerTrava(caminhoTrava(atualizado))
+var textoAtualizado: PacoteTravado = travaAtualizada.obter("texto")
+v.igual(textoAtualizado.versao, "2.1.0", "trava atualizada")
+// A verificação de adulteração continua valendo.
+var adulterado = novoInstaladorTeste("adulterado", fonteExemplo("verificado"), "", "{\"nome\": \"app\", \"dependencias\": {\"texto\": \"2.0.1\"}}")
+var travaAdulterada = Trava()
+travaAdulterada.definir("texto", PacoteTravado("2.0.1", "outro"))
+gravarTrava(travaAdulterada, caminhoTrava(adulterado))
+var erroAdulterado = ""
+tente {
+    adulterado.atualizar("")
+} pegue (erro: Excecao) {
+    erroAdulterado = erro.mensagem
+}
+v.contem(erroAdulterado, "adulteração", "atualizar não aceita commit adulterado")
+
+// remover tira da trava o que só a dependência usava.
+var removido = novoInstaladorTeste("remover", fonteExemplo("verificado"), "", "{\"nome\": \"app\", \"dependencias\": {\"web\": \"*\", \"texto\": \"~2.0.0\"}}")
+removido.instalarDependencias()
+removido.removerPacote("web")
+var travaRemovido = lerTrava(caminhoTrava(removido))
+var nomesRemovido: texto[] = travaRemovido.nomes()
+v.igual(nomesRemovido.juntar(","), "texto", "trava sem o que só web usava")
 
 // TestInstalarPacoteSemManifesto
 var semManifesto = novoInstaladorTeste("sem-manifesto", fonteExemplo("verificado"), "node", "")

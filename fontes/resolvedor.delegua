@@ -30,10 +30,13 @@ classe ErroConflito herda Excecao {
     }
 }
 
-// Pacote ausente na fonte.
+// Falha ao consultar a fonte. `ausente` indica que ela respondeu que o pacote não existe.
 classe ErroFonte herda Excecao {
-    construtor(mensagem: texto) {
+    ausente: lógico
+
+    construtor(mensagem: texto, ausente: lógico) {
         super.construtor(mensagem)
+        isto.ausente = ausente
     }
 }
 
@@ -73,14 +76,14 @@ classe FonteMemoria implementa Fonte {
 
     buscarPacote(nome: texto): PacoteRegistro {
         se nao isto.pacotes.contem(nome) {
-            falhar ErroFonte("não encontrado")
+            falhar ErroFonte("não encontrado", verdadeiro)
         }
         retorna PacoteRegistro(nome, "https://github.com/org/" + nome)
     }
 
     listarVersoes(nome: texto): VersaoRegistro[] {
         se nao isto.pacotes.contem(nome) {
-            falhar ErroFonte("não encontrado")
+            falhar ErroFonte("não encontrado", verdadeiro)
         }
         var lista: ListaVersoes = isto.pacotes[nome]
         lista.consultas = lista.consultas + 1
@@ -110,7 +113,7 @@ classe FonteRegistro implementa Fonte {
         tente {
             retorna isto.registro.buscarPacote(nome)
         } pegue (erro: ErroRegistro) {
-            falhar ErroFonte(erro.mensagem)
+            falhar ErroFonte(erro.mensagem, erro.codigoStatus == 404)
         }
     }
 
@@ -118,7 +121,7 @@ classe FonteRegistro implementa Fonte {
         tente {
             retorna isto.registro.listarVersoes(nome)
         } pegue (erro: ErroRegistro) {
-            falhar ErroFonte(erro.mensagem)
+            falhar ErroFonte(erro.mensagem, erro.codigoStatus == 404)
         }
     }
 }
@@ -253,6 +256,7 @@ funcao escolherVersao(nome: texto, versoes: VersaoRegistro[], restricao: Restric
 
     // Uma versão fixada no pacoteca.trava deve continuar com o mesmo commit no registro.
     var versaoTravada = ""
+    var fixa: lógico = travado.fixa(nome)
     se travado.contem(nome) {
         var travada: PacoteTravado = travado.obter(nome)
         // Uma trava de outra origem não diz nada sobre a versão do registro.
@@ -277,7 +281,7 @@ funcao escolherVersao(nome: texto, versoes: VersaoRegistro[], restricao: Restric
     }
 
     para cada candidata em candidatas {
-        se versaoTravada != "" e candidata.versao == versaoTravada {
+        se fixa e versaoTravada != "" e candidata.versao == versaoTravada {
             retorna candidata
         }
     }
@@ -341,7 +345,7 @@ funcao raizDeclaraOrigem(raiz: dicionário, nome: texto): lógico {
 // O pacote de uma origem. O do GitHub fixado no pacoteca.trava é mantido enquanto a origem
 // declarada for a mesma; o local é sempre relido.
 funcao buscarOrigem(nome: texto, origem: Origem, origens: FonteOrigens, travado: Trava): PacoteTravado {
-    se nao origem.ehLocal e travado.contem(nome) {
+    se nao origem.ehLocal e travado.fixa(nome) {
         var travada: PacoteTravado = travado.obter(nome)
         se travada.origem == origem.canonica {
             retorna travada
@@ -429,7 +433,10 @@ funcao resolver(fonte: Fonte, origens: FonteOrigens, raiz: dicionário, travado:
                     tente {
                         cachePacotes[atual.nome] = fonte.buscarPacote(atual.nome)
                     } pegue (erro: ErroFonte) {
-                        falhar ErroResolucao("pacote '" + atual.nome + "' (" + exigencia + ") não encontrado no registro: " + erro.mensagem)
+                        se erro.ausente {
+                            falhar ErroResolucao("pacote '" + atual.nome + "' (" + exigencia + ") não encontrado no registro: " + erro.mensagem)
+                        }
+                        falhar ErroResolucao("não foi possível consultar o pacote '" + atual.nome + "' (" + exigencia + "): " + erro.mensagem)
                     }
                 }
                 var pacote: PacoteRegistro = cachePacotes[atual.nome]

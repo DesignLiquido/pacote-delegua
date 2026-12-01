@@ -202,15 +202,40 @@ funcao executarComandoInstalado(executavel: Executavel, interpretador: texto, ar
     retorna codigo
 }
 
+// Apaga os atalhos, gravados pelo pacote, de comandos que não existem mais.
+funcao removerAtalhosAntigos(diretorio: texto, executaveis: Executavel[]) {
+    var arquivos = importar("arquivos")
+    var atuais: dicionário = {}
+    para cada executavel em executaveis {
+        atuais[executavel.comando] = "sim"
+        atuais[executavel.comando + ".cmd"] = "sim"
+    }
+    var nomes: texto[] = arquivos.listarDiretorio(diretorio)
+    para cada nome em nomes {
+        se nao atuais.contem(nome) {
+            var caminho: texto = arquivos.juntarCaminhos(diretorio, nome)
+            var conteudo: texto = arquivos.lerTexto(caminho)
+            se conteudo != nulo {
+                se conteudo.inclui("pacote executar --diretorio") {
+                    arquivos.remover(caminho)
+                }
+            }
+        }
+    }
+}
+
 // Grava os atalhos dos comandos em pacotes/.bin (um para o sh e um para o cmd.exe). Eles
 // chamam `pacote executar`, que precisa estar no PATH.
 funcao gravarAtalhos(projeto: texto) {
     var arquivos = importar("arquivos")
     var executaveis: Executavel[] = listarExecutaveis(projeto, "")
+    var diretorio: texto = arquivos.juntarCaminhos(arquivos.juntarCaminhos(projeto, "pacotes"), diretorioAtalhos())
+    se arquivos.existe(diretorio) {
+        removerAtalhosAntigos(diretorio, executaveis)
+    }
     se executaveis.tamanho() == 0 {
         retorna
     }
-    var diretorio: texto = arquivos.juntarCaminhos(arquivos.juntarCaminhos(projeto, "pacotes"), diretorioAtalhos())
     arquivos.criarDiretorio(diretorio)
     para cada executavel em executaveis {
         var caminho: texto = arquivos.juntarCaminhos(diretorio, executavel.comando)

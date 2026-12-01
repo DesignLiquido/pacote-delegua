@@ -1,6 +1,6 @@
 // Criação e edição do pacoteca.jsonc.
 importar { Verificador } de "./verificador"
-importar { definirDependencia, novoManifesto, ehNomeManifestoValido, ErroManifesto } de "../fontes/manifesto"
+importar { definirDependencia, removerDependencia, novoManifesto, ehNomeManifestoValido, ErroManifesto } de "../fontes/manifesto"
 importar { lerPacotecaJsonc, PacotecaJsonc } de "../fontes/modelos"
 
 var v = Verificador("manifesto")
@@ -39,6 +39,34 @@ para (var i = 0; i < casos.tamanho(); i = i + 3) {
     var conteudo: texto = casos[i + 1]
     var esperado: texto = casos[i + 2]
     v.igual(definirOuErro(conteudo, "a", "^1"), esperado, descricao)
+}
+
+// Remoção: descrição, conteúdo, resultado de remover a.
+funcao removerOuErro(conteudo: texto, nome: texto): texto {
+    tente {
+        retorna removerDependencia(conteudo, nome)
+    } pegue (erro: ErroManifesto) {
+        retorna "erro: " + erro.mensagem
+    }
+    retorna ""
+}
+
+var remocoes: texto[] = [
+    "única", "{\n  \"dependencias\": {\n    \"a\": \"1\"\n  }\n}", "{\n  \"dependencias\": {}\n}",
+    "primeira", "{\n  \"dependencias\": {\n    \"a\": \"1\",\n    \"b\": \"2\"\n  }\n}", "{\n  \"dependencias\": {\n    \"b\": \"2\"\n  }\n}",
+    "última", "{\n  \"dependencias\": {\n    \"b\": \"2\",\n    \"a\": \"1\"\n  }\n}", "{\n  \"dependencias\": {\n    \"b\": \"2\"\n  }\n}",
+    "do meio", "{\"dependencias\": {\"b\": \"2\", \"a\": \"1\", \"c\": \"3\"}}", "{\"dependencias\": {\"b\": \"2\", \"c\": \"3\"}}",
+    "última em uma linha", "{\"dependencias\": {\"b\": \"2\", \"a\": \"1\"}}", "{\"dependencias\": {\"b\": \"2\"}}",
+    "comentário do anterior", "{\n  \"dependencias\": {\n    \"b\": \"2\", // fica\n    \"a\": \"1\"\n  }\n}", "{\n  \"dependencias\": {\n    \"b\": \"2\" // fica\n  }\n}",
+    "vírgula dentro de comentário", "{\n  \"dependencias\": {\n    \"b\": \"2\" /* x, y */,\n    \"a\": \"1\"\n  }\n}", "{\n  \"dependencias\": {\n    \"b\": \"2\" /* x, y */\n  }\n}",
+    "não declarada", "{\"dependencias\": {\"b\": \"2\"}}", "erro: dependência não declarada",
+    "sem dependencias", "{}", "erro: formato inesperado"
+]
+para (var r = 0; r < remocoes.tamanho(); r = r + 3) {
+    var descricaoRemocao: texto = remocoes[r]
+    var conteudoRemocao: texto = remocoes[r + 1]
+    var esperadoRemocao: texto = remocoes[r + 2]
+    v.igual(removerOuErro(conteudoRemocao, "a"), esperadoRemocao, "remover: " + descricaoRemocao)
 }
 
 // Valores com caracteres especiais e edições em sequência.

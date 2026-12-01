@@ -140,6 +140,11 @@ classe ObjetoJsonc {
     // Valor do campo procurado (-1 se não existe).
     inicioValor: inteiro
     fimValor: inteiro
+    // Do começo do campo procurado até o começo do seguinte (ou até fimValor, se é o último), e
+    // fim do valor do campo anterior (-1 se é o primeiro).
+    inicioCampo: inteiro
+    inicioSeguinte: inteiro
+    fimAnterior: inteiro
 
     construtor() {
         isto.fecha = 0 - 1
@@ -147,6 +152,9 @@ classe ObjetoJsonc {
         isto.fimUltimo = 0 - 1
         isto.inicioValor = 0 - 1
         isto.fimValor = 0 - 1
+        isto.inicioCampo = 0 - 1
+        isto.inicioSeguinte = 0 - 1
+        isto.fimAnterior = 0 - 1
     }
 }
 
@@ -171,6 +179,10 @@ funcao percorrerObjeto(dados: texto, abre: inteiro, chave: texto): ObjetoJsonc {
             se objeto.primeiraChave < 0 {
                 objeto.primeiraChave = posicao
             }
+            se objeto.inicioCampo >= 0 e objeto.inicioSeguinte < 0 {
+                objeto.inicioSeguinte = posicao
+            }
+            var inicioChave: inteiro = posicao
             var fimChave: inteiro = pularTexto(dados, posicao)
             var nome: texto = dados.subtexto(posicao, fimChave)
             posicao = pularVazio(dados, fimChave)
@@ -182,6 +194,8 @@ funcao percorrerObjeto(dados: texto, abre: inteiro, chave: texto): ObjetoJsonc {
             se nome == literal {
                 objeto.inicioValor = posicao
                 objeto.fimValor = fim
+                objeto.inicioCampo = inicioChave
+                objeto.fimAnterior = objeto.fimUltimo
             }
             objeto.fimUltimo = fim
             posicao = pularVazio(dados, fim)
@@ -307,6 +321,106 @@ funcao definirDependencia(conteudo: texto, nome: texto, valor: texto): texto {
         falhar ErroManifesto("formato inesperado")
     }
     retorna resultado
+}
+
+// O conteúdo do pacoteca.jsonc sem a dependência `nome`.
+funcao removerDependencia(conteudo: texto, nome: texto): texto {
+    var raiz: inteiro = pularVazio(conteudo, 0)
+    se caractereEm(conteudo, raiz) != "{" {
+        falhar ErroManifesto("formato inesperado")
+    }
+    var objetoRaiz: ObjetoJsonc = percorrerObjeto(conteudo, raiz, "dependencias")
+    var abre: inteiro = objetoRaiz.inicioValor
+    se abre < 0 ou caractereEm(conteudo, abre) != "{" {
+        falhar ErroManifesto("formato inesperado")
+    }
+    var dependencias: ObjetoJsonc = percorrerObjeto(conteudo, abre, nome)
+    se dependencias.inicioCampo < 0 {
+        falhar ErroManifesto("dependência não declarada")
+    }
+
+    var antes = ""
+    var depois = ""
+    se dependencias.inicioSeguinte >= 0 {
+        // Há um campo depois: ele toma o lugar do removido.
+        antes = conteudo.subtexto(0, dependencias.inicioCampo)
+        depois = conteudo.subtexto(dependencias.inicioSeguinte, conteudo.tamanho())
+    } senao {
+        depois = conteudo.subtexto(dependencias.fimValor, conteudo.tamanho())
+        se dependencias.fimAnterior >= 0 {
+            // É o último: a vírgula do anterior sai com ele, e o que há entre os dois (um
+            // comentário) fica.
+            antes = conteudo.subtexto(0, dependencias.fimAnterior)
+            var entre: texto = conteudo.subtexto(dependencias.fimAnterior, dependencias.inicioCampo)
+            antes = antes + semVirgula(entre)
+        } senao {
+            antes = conteudo.subtexto(0, dependencias.inicioCampo)
+            // Objeto que fica vazio, sem comentários: "{}".
+            var inicioObjeto: texto = conteudo.subtexto(abre + 1, dependencias.inicioCampo)
+            var fimObjeto: texto = conteudo.subtexto(dependencias.fimValor, dependencias.fecha)
+            se inicioObjeto.aparar() == "" e fimObjeto.aparar() == "" {
+                antes = conteudo.subtexto(0, abre + 1)
+                depois = conteudo.subtexto(dependencias.fecha, conteudo.tamanho())
+            }
+        }
+    }
+    var resultado = antes + depois
+    se nao remocaoCorreta(conteudo, resultado, nome) {
+        falhar ErroManifesto("formato inesperado")
+    }
+    retorna resultado
+}
+
+// O trecho entre dois campos sem a vírgula e sem os espaços do fim.
+funcao semVirgula(trecho: texto): texto {
+    var virgula: inteiro = 0
+    var n: inteiro = trecho.tamanho()
+    enquanto virgula < n e caractereEm(trecho, virgula) != "," {
+        var depois: inteiro = pularComentario(trecho, virgula)
+        se depois > virgula {
+            virgula = depois
+        } senao {
+            virgula = virgula + 1
+        }
+    }
+    var fim: inteiro = n
+    enquanto fim > 0 e ehEspaco(caractereEm(trecho, fim - 1)) {
+        fim = fim - 1
+    }
+    var inicio: texto = trecho.subtexto(0, virgula)
+    se fim <= virgula + 1 {
+        retorna inicio
+    }
+    var resto: texto = trecho.subtexto(virgula + 1, fim)
+    retorna inicio + resto
+}
+
+// Confere que `depois` é `antes` só sem a dependência.
+funcao remocaoCorreta(antes: texto, depois: texto, nome: texto): lógico {
+    tente {
+        var original: PacotecaJsonc = lerPacotecaJsonc(antes)
+        var editado: PacotecaJsonc = lerPacotecaJsonc(depois)
+        se original.nome != editado.nome ou original.versao != editado.versao ou editado.dependencias.contem(nome) {
+            retorna falso
+        }
+        var nomes: texto[] = original.dependencias.chaves()
+        para cada outra em nomes {
+            se outra != nome {
+                se nao editado.dependencias.contem(outra) {
+                    retorna falso
+                }
+                var valorAntes: texto = original.dependencias[outra]
+                var valorDepois: texto = editado.dependencias[outra]
+                se valorAntes != valorDepois {
+                    retorna falso
+                }
+            }
+        }
+        retorna verdadeiro
+    } pegue (erro: ErroJsonc) {
+        retorna falso
+    }
+    retorna falso
 }
 
 // Nome de pacote aceito pelas realizações: letras, números, "-" e "_".

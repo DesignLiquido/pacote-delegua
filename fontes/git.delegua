@@ -58,12 +58,37 @@ funcao ehHashCommit(hash: texto): lógico {
     retorna nao todosZero
 }
 
+// O delegua-llvm (até a 11.0.0) não executa o `finalmente` quando há um `retorna` dentro do
+// `tente`: aqui, o valor é devolvido depois do bloco.
 classe ClienteGit {
     // Repassa `--quiet` ao git (sem progresso do clone no terminal).
     silencioso: lógico
+    // "<url> <commit>" → diretório de um repositório local que já tem o commit. Evita baixar de
+    // novo o que foi obtido para ler o manifesto ou para outra realização.
+    obtidos: dicionário
+    // Repositórios temporários de `obtidos`, apagados por limparTemporarios().
+    temporarios: texto[]
 
     construtor() {
         isto.silencioso = falso
+        isto.obtidos = {}
+        isto.temporarios = []
+    }
+
+    chaveObtido(urlRepositorio: texto, hashCommit: texto): texto {
+        retorna urlRepositorio + " " + hashCommit
+    }
+
+    // Apaga os repositórios temporários e esquece os commits obtidos.
+    limparTemporarios() {
+        var arquivos = importar("arquivos")
+        para cada temporario em isto.temporarios {
+            arquivos.remover(temporario)
+        }
+        enquanto isto.temporarios.tamanho() > 0 {
+            isto.temporarios.removerUltimo()
+        }
+        isto.obtidos = {}
     }
 
     // Argumentos completos: desliga o aviso de "detached HEAD", que o checkout de uma tag
@@ -107,6 +132,17 @@ classe ClienteGit {
         retorna hash
     }
 
+    // Indica se o repositório em `diretorio` tem o commit.
+    temCommit(diretorio: texto, hashCommit: texto): lógico {
+        var arquivos = importar("arquivos")
+        var processo = importar("processo")
+        se nao arquivos.existe(arquivos.juntarCaminhos(diretorio, ".git")) {
+            retorna falso
+        }
+        isto.capturar(["rev-parse", "--verify", "--quiet", hashCommit + "^{commit}"], diretorio)
+        retorna processo.ultimoCodigoSaida() == 0
+    }
+
     // Indica se a árvore de trabalho não tem alterações, inclusive arquivos novos.
     arvoreLimpa(diretorio: texto): lógico {
         var processo = importar("processo")
@@ -124,15 +160,16 @@ classe ClienteGit {
         retorna isto.executar(argumentos, "") == 0
     }
 
-    // Cria `destino` só com o commit pedido. Falso se o servidor não o entregar sozinho.
-    clonarSoCommit(urlRepositorio: texto, destino: texto, hashCommit: texto): lógico {
+    // Cria `destino` só com o commit pedido, baixado de `fonte` (a própria URL, ou um
+    // repositório local que já tem o commit). Falso se ela não o entregar sozinho.
+    clonarSoCommit(fonte: texto, urlRepositorio: texto, destino: texto, hashCommit: texto): lógico {
         se isto.executar(["init", "--quiet", "--template=", destino], "") != 0 {
             retorna falso
         }
         se isto.executar(["remote", "add", "origin", urlRepositorio], destino) != 0 {
             retorna falso
         }
-        se isto.executar(["fetch", "--quiet", "--depth", "1", "--no-tags", "origin", hashCommit], destino) != 0 {
+        se isto.executar(["fetch", "--quiet", "--depth", "1", "--no-tags", fonte, hashCommit], destino) != 0 {
             retorna falso
         }
         se isto.executar(["checkout", "--quiet", "--force", "--detach", hashCommit], destino) != 0 {
@@ -156,25 +193,24 @@ classe ClienteGit {
         se temporario == nulo {
             falhar ErroGit("erro ao criar um diretório temporário")
         }
-        tente {
-            se isto.executar(["init", "--quiet", "--template=", temporario], "") != 0 {
-                falhar ErroGit("erro ao executar o git; verifique se ele está instalado e no PATH")
-            }
-            se isto.executar(["fetch", "--quiet", "--depth", "1", "--no-tags", urlRepositorio, alvo], temporario) != 0 {
-                falhar ErroGit("erro ao obter " + descricao + " de " + urlRepositorio)
-            }
-            var hash = isto.capturar(["rev-parse", "--verify", "--quiet", "FETCH_HEAD^{commit}"], temporario)
-            se processo.ultimoCodigoSaida() != 0 {
-                falhar ErroGit(descricao + " de " + urlRepositorio + " não aponta para um commit")
-            }
-            var conteudo = isto.capturar(["cat-file", "blob", hash + ":" + arquivo], temporario)
-            se processo.ultimoCodigoSaida() != 0 {
-                falhar ErroGit(arquivo + " não encontrado em " + urlRepositorio)
-            }
-            retorna ArquivoRemoto(hash, conteudo)
-        } finalmente {
-            arquivos.remover(temporario)
+        // Fica disponível para a instalação, até limparTemporarios().
+        isto.temporarios.adicionar(temporario)
+        se isto.executar(["init", "--quiet", "--template=", temporario], "") != 0 {
+            falhar ErroGit("erro ao executar o git; verifique se ele está instalado e no PATH")
         }
+        se isto.executar(["fetch", "--quiet", "--depth", "1", "--no-tags", urlRepositorio, alvo], temporario) != 0 {
+            falhar ErroGit("erro ao obter " + descricao + " de " + urlRepositorio)
+        }
+        var hash = isto.capturar(["rev-parse", "--verify", "--quiet", "FETCH_HEAD^{commit}"], temporario)
+        se processo.ultimoCodigoSaida() != 0 {
+            falhar ErroGit(descricao + " de " + urlRepositorio + " não aponta para um commit")
+        }
+        var conteudo = isto.capturar(["cat-file", "blob", hash + ":" + arquivo], temporario)
+        se processo.ultimoCodigoSaida() != 0 {
+            falhar ErroGit(arquivo + " não encontrado em " + urlRepositorio)
+        }
+        isto.obtidos[isto.chaveObtido(urlRepositorio, hash)] = temporario
+        retorna ArquivoRemoto(hash, conteudo)
     }
 
     // Deixa `destino` (ainda inexistente) no commit `esperado`. Tenta primeiro um clone raso:
@@ -182,12 +218,21 @@ classe ClienteGit {
     // tag. Se não der certo, faz um clone completo e muda para o commit.
     clonar(urlRepositorio: texto, destino: texto, tag: texto, esperado: texto) {
         var arquivos = importar("arquivos")
+        var chave = isto.chaveObtido(urlRepositorio, esperado)
+        se isto.obtidos.contem(chave) {
+            var obtido: texto = isto.obtidos[chave]
+            // O diretório pode ter sido substituído por outro commit desde então.
+            se isto.temCommit(obtido, esperado) e isto.clonarSoCommit(obtido, urlRepositorio, destino, esperado) {
+                retorna
+            }
+            arquivos.remover(destino)
+        }
         se tag != "" {
             se isto.clonarRaso(urlRepositorio, destino, tag) e isto.commitAtual(destino) == esperado {
                 retorna
             }
         } senao {
-            se isto.clonarSoCommit(urlRepositorio, destino, esperado) {
+            se isto.clonarSoCommit(urlRepositorio, urlRepositorio, destino, esperado) {
                 retorna
             }
         }
@@ -204,9 +249,7 @@ classe ClienteGit {
             falhar ErroGit("erro ao clonar " + urlRepositorio)
         }
 
-        var processo = importar("processo")
-        isto.capturar(["rev-parse", "--verify", "--quiet", esperado + "^{commit}"], destino)
-        se processo.ultimoCodigoSaida() != 0 {
+        se nao isto.temCommit(destino, esperado) {
             falhar ErroGit("o commit " + esperado + " não existe em " + urlRepositorio)
         }
         var checkout: texto[] = ["checkout", "--force", "--detach"]
@@ -283,7 +326,9 @@ classe ClienteGit {
         }
 
         isto.verificarDestino(destino)
+        var chave = isto.chaveObtido(urlRepositorio, hashCommit)
         se isto.commitAtual(destino) == hashCommit {
+            isto.obtidos[chave] = arquivos.caminhoAbsoluto(destino)
             retorna jaInstalado()
         }
 
@@ -293,10 +338,33 @@ classe ClienteGit {
         tente {
             isto.clonar(urlRepositorio, temporario, tag, hashCommit)
             isto.substituirDestino(temporario, destino)
+            isto.obtidos[chave] = arquivos.caminhoAbsoluto(destino)
         } finalmente {
             arquivos.remover(temporario)
         }
         retorna instalado()
+    }
+
+    // Remove um pacote instalado, se ele não tem nada que só exista ali: sem alterações, e no
+    // commit instalado (`hashCommit`; "" para cópias locais, que têm um único commit).
+    // Devolve se removeu.
+    removerInstalado(destino: texto, hashCommit: texto): lógico {
+        var arquivos = importar("arquivos")
+        var atual = isto.commitAtual(destino)
+        se atual == "" ou nao isto.arvoreLimpa(destino) {
+            retorna falso
+        }
+        se hashCommit != "" {
+            se atual != hashCommit {
+                retorna falso
+            }
+        } senao {
+            var commits = isto.capturar(["rev-list", "--count", "HEAD"], destino)
+            se commits != "1" {
+                retorna falso
+            }
+        }
+        retorna arquivos.remover(destino)
     }
 
     // Padrões do .gitignore para o que nunca é copiado de um diretório local: pacotes
@@ -336,6 +404,7 @@ classe ClienteGit {
         var temporario = isto.caminhoTemporario(arquivos.juntarCaminhos(paiAbsoluto, arquivos.nomeBase(destino)))
         var metadados: texto = arquivos.juntarCaminhos(temporario, ".git")
         var informacoes: texto = arquivos.juntarCaminhos(metadados, "info")
+        var situacao: inteiro = instalado()
         tente {
             se isto.executar(["init", "--quiet", "--template=", temporario], "") != 0 {
                 falhar ErroGit("erro ao executar o git; verifique se ele está instalado e no PATH")
@@ -355,20 +424,28 @@ classe ClienteGit {
             se isto.commitAtual(destino) != "" {
                 var arvoreAtual = isto.capturar(["rev-parse", "HEAD^{tree}"], destino)
                 se arvoreAtual == arvore {
-                    retorna jaInstalado()
+                    situacao = jaInstalado()
                 }
             }
-            var commit = isto.capturar(["-c", "user.name=pacote", "-c", "user.email=pacote@localhost", "commit-tree", "-m", "Copia de " + origem, arvore], temporario)
-            se processo.ultimoCodigoSaida() != 0 {
-                falhar ErroGit("erro ao copiar " + origem)
+            se situacao == instalado() {
+                isto.gravarCopia(origem, arvore, temporario)
+                isto.substituirDestino(temporario, destino)
             }
-            se isto.executar(["checkout", "--quiet", "--force", "--detach", commit], temporario) != 0 {
-                falhar ErroGit("erro ao copiar " + origem)
-            }
-            isto.substituirDestino(temporario, destino)
         } finalmente {
             arquivos.remover(temporario)
         }
-        retorna instalado()
+        retorna situacao
+    }
+
+    // Cria o commit da árvore já indexada em `diretorio` e escreve os arquivos dela.
+    gravarCopia(origem: texto, arvore: texto, diretorio: texto) {
+        var processo = importar("processo")
+        var commit = isto.capturar(["-c", "user.name=pacote", "-c", "user.email=pacote@localhost", "commit-tree", "-m", "Copia de " + origem, arvore], diretorio)
+        se processo.ultimoCodigoSaida() != 0 {
+            falhar ErroGit("erro ao copiar " + origem)
+        }
+        se isto.executar(["checkout", "--quiet", "--force", "--detach", commit], diretorio) != 0 {
+            falhar ErroGit("erro ao copiar " + origem)
+        }
     }
 }

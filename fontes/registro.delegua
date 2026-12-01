@@ -91,7 +91,7 @@ classe ClienteRegistro {
             resposta = http.requisicaoPost(isto.clienteEnvio, caminho, corpo)
         }
         se resposta == nulo {
-            falhar ErroRegistro("erro ao conectar à API: " + isto.urlBase + caminho, 0)
+            falhar ErroRegistro("registro indisponível em " + isto.urlBase + " (erro ao conectar)", 0)
         }
 
         var codigo: inteiro = http.codigoStatus(resposta)
@@ -103,6 +103,11 @@ classe ClienteRegistro {
         }
         http.liberarResposta(resposta)
 
+        // Erros da pacoteca-api são sempre JSON: outra coisa é um servidor que não é ela (um
+        // domínio desativado, um proxy).
+        se codigo >= 400 e objeto == nulo {
+            falhar ErroRegistro("registro indisponível em " + isto.urlBase + " (resposta inesperada, código " + texto(codigo) + ")", 0)
+        }
         se metodo == "GET" e codigo == 404 {
             falhar ErroRegistro("não encontrado", codigo)
         }

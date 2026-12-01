@@ -104,6 +104,17 @@ v.contem(cliLista.textoSaida, "PACOTE_INTERPRETADOR", "texto da ajuda")
 processo.definirVariavelAmbiente("PACOTE_INTERPRETADOR", "interpretador-que-nao-existe")
 v.verificar(cliLista.executar(["executar", "ferramenta"]) != 0, "interpretador inexistente falha")
 
+// Atalhos de comandos que não existem mais são apagados; os do usuário, não.
+escreverTeste("app/pacotes/.bin/meu", "echo oi")
+escreverTeste("app/pacoteca.jsonc", "{\"nome\": \"app\", \"dependencias\": {\"ferramenta\": \"local://../libs/ferramenta\"}}")
+pacoteTeste("libs/ferramenta", "ferramenta", "\"outro\": \"prog.delegua\"")
+arquivos.remover(caminhoTeste("app/pacotes/node/ferramenta/saida.txt"))
+var cliAtalhos = novaCli("app")
+v.verificar(cliAtalhos.executar(["instalar"]) == 0, "reinstalar: " + cliAtalhos.textoErros)
+v.verificar(nao arquivos.existe(caminhoTeste("app/pacotes/.bin/ferramenta")) e nao arquivos.existe(caminhoTeste("app/pacotes/.bin/ferramenta.cmd")), "atalho antigo apagado")
+v.verificar(arquivos.existe(caminhoTeste("app/pacotes/.bin/outro")), "atalho atual mantido")
+v.verificar(arquivos.existe(caminhoTeste("app/pacotes/.bin/meu")), "arquivo do usuário mantido")
+
 // O mesmo comando em dois pacotes.
 pacoteTeste("dois/pacotes/node/a", "a", "\"c\": \"prog.delegua\", \"a\": \"prog.delegua\"")
 pacoteTeste("dois/pacotes/node/b", "b", "\"c\": \"prog.delegua\", \"a\": \"prog.delegua\"")

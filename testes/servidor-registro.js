@@ -66,6 +66,10 @@ const servidor = http.createServer((req, res) => {
             return responder(res, 401, { erro: 'token ausente ou inválido' });
         }
 
+        if (req.method === 'GET' && partes[1] === 'desativado') {
+            res.writeHead(404);
+            return res.end('<html>No such app</html>');
+        }
         if (req.method === 'GET' && partes[1] === 'quebrado') {
             res.writeHead(500);
             return res.end('<html>erro interno</html>');

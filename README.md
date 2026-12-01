@@ -7,7 +7,7 @@ Ferramenta de linha de comando da Pacoteca, escrita em Delégua e compilada com 
 | Arquivo | Conteúdo |
 | --- | --- |
 | `fontes/pacote.delegua` | Ponto de entrada do programa `pacote` |
-| `fontes/cli.delegua` | Comandos `iniciar`, `instalar`, `executar`, `buscar`, `info`, `autenticar`, `publicar`, `sincronizar` e `publicar-versao`, com análise das opções e textos de ajuda |
+| `fontes/cli.delegua` | Comandos `iniciar`, `instalar`, `atualizar`, `remover`, `executar`, `buscar`, `info`, `autenticar`, `publicar`, `sincronizar` e `publicar-versao`, com análise das opções e textos de ajuda |
 | `fontes/instalador.delegua` | Resolução e instalação em `pacotes/<realizacao>/<nome>`, `npm install` para pacotes com `pacoteNpm`, e gravação do `pacoteca.trava` |
 | `fontes/resolvedor.delegua` | Resolução de dependências transitivas |
 | `fontes/registro.delegua` | Cliente HTTP da pacoteca-api; o resolvedor pode usá-lo como fonte (`fonteDoRegistro`) |
@@ -29,7 +29,9 @@ pacote iniciar
 pacote instalar liquido@github://DesignLiquido/liquido-delegua
 ```
 
-`iniciar` cria o `pacoteca.jsonc`, e `instalar <pacote>` acrescenta o pacote a `"dependencias"`.
+`iniciar` cria o `pacoteca.jsonc`, e `instalar <pacote>` acrescenta o pacote a `"dependencias"`. São instaladas as realizações declaradas no `pacoteca.jsonc`; `--realizacao` escolhe uma.
+
+`pacote atualizar [nome]` busca versões e commits mais recentes dentro do que o `pacoteca.jsonc` permite, e `pacote remover <nome>` tira uma dependência. Pacotes do `pacoteca.trava` que deixam de ser necessários são apagados de `pacotes/`, exceto os que têm alterações locais.
 
 ## Comandos dos pacotes
 
@@ -59,7 +61,7 @@ No `pacoteca.jsonc`, o valor de uma dependência é uma restrição de versão, 
 O diretório ou repositório precisa ter um `pacoteca.jsonc` com o mesmo nome da dependência, uma versão e as realizações. As dependências dele também são instaladas, e as restrições de outros pacotes precisam aceitar a versão declarada. Se outro pacote declarar uma origem diferente para a mesma dependência, vale a do projeto; se o projeto não declarar nenhuma, é um conflito.
 
 - **`local://caminho`**: caminho absoluto, ou relativo à raiz do projeto (num pacote local, relativo a ele). O diretório é copiado a cada `pacote instalar` em que mudou, sem `pacotes/`, `node_modules/` e os arquivos do `.gitignore`. Não é fixado no `pacoteca.trava`. Só o projeto e pacotes locais podem usá-lo.
-- **`github://dono/repositorio[#referencia]`**: `referencia` é uma tag, um ramo ou um commit completo (padrão: o ramo padrão). O acesso é pelo `git` sobre HTTPS, com as credenciais já configuradas, inclusive para repositórios privados. O commit fica fixado no `pacoteca.trava`; para atualizar, remova a entrada do pacote e instale de novo. Esses pacotes não passam pela verificação de segurança da Pacoteca.
+- **`github://dono/repositorio[#referencia]`**: `referencia` é uma tag, um ramo ou um commit completo (padrão: o ramo padrão). O acesso é pelo `git` sobre HTTPS, com as credenciais já configuradas, inclusive para repositórios privados. O commit fica fixado no `pacoteca.trava`; para atualizar, use `pacote atualizar`. Esses pacotes não passam pela verificação de segurança da Pacoteca.
 
 Na realização node, um pacote com `pacoteNpm` é instalado pelo npm a partir da própria origem.
 
