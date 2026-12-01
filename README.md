@@ -73,7 +73,7 @@ delegua-llvm fontes/pacote.delegua -o pacote
 
 O binário fica em `fontes/pacote` (`fontes/pacote.exe` no Windows).
 
-A URL da pacoteca-api vem da variável `PACOTECA_URL` (padrão: `https://pacoteca-api.herokuapp.com`). O `git` precisa estar instalado e no PATH, e o `npm` para pacotes com `pacoteNpm`.
+A URL da pacoteca-api vem da variável `PACOTECA_URL` (padrão: `https://api.pacoteca.dev`). O `git` precisa estar instalado e no PATH, e o `npm` para pacotes com `pacoteNpm`.
 
 ### Executáveis de publicação
 
