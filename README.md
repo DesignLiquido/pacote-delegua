@@ -2,6 +2,36 @@
 
 Ferramenta de linha de comando da Pacoteca, escrita em Delégua e compilada com o [delegua-llvm](https://github.com/DesignLiquido/delegua-llvm). 
 
+## Instalação
+
+### Windows (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/DesignLiquido/pacote-delegua/principal/instalar.ps1 | iex
+```
+
+O script baixa o executável correspondente à arquitetura (`amd64` ou `arm64`) a partir do último lançamento no GitHub, valida a soma `SHA-256`, instala em `%LOCALAPPDATA%\pacote\bin\pacote.exe` e adiciona o diretório ao `PATH` do usuário.
+
+Para passar opções ao instalador (como diretório personalizado `-d` ou versão específica `-v`):
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/DesignLiquido/pacote-delegua/principal/instalar.ps1))) -d "C:\caminho\bin" -v "0.1.0"
+```
+
+### Linux e macOS (sh / bash)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/DesignLiquido/pacote-delegua/principal/instalar.sh | sh
+```
+
+O script baixa o executável correspondente ao sistema e à arquitetura (`linux-amd64`, `linux-arm64`, `darwin-amd64` ou `darwin-arm64`), valida a soma `SHA-256`, instala em `~/.local/bin/pacote` e adiciona o diretório ao perfil do shell, se necessário.
+
+Para passar opções ao instalador (`-d`/`--dir`, `-v`/`--version`, `--no-path`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/DesignLiquido/pacote-delegua/principal/instalar.sh | sh -s -- -d "$HOME/.local/bin" -v "0.1.0"
+```
+
 ## Módulos
 
 | Arquivo | Conteúdo |
