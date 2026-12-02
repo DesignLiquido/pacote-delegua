@@ -20,7 +20,7 @@ permissions:
 
 env:
   LLVM_VERSION_MAJOR: 23
-  DELEGUA_LLVM_NPM: '^11.0.0'
+  DELEGUA_LLVM_NPM: '^11.1.0'
   ZIG_VERSION: 0.17.0
   # SHA-256 de zig-x86_64-linux-0.17.0.tar.xz, conforme https://ziglang.org/download/index.json
   ZIG_SHA256: 1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026
