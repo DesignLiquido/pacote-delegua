@@ -27,7 +27,7 @@ funcao versaoPrograma(): texto {
 }
 
 funcao urlApiPadrao(): texto {
-    retorna "https://api.pacoteca.dev"
+    retorna "https://api.pacoteca.net"
 }
 
 // Quantidade de caracteres (não de bytes) de um texto UTF-8. Conta a partir da codificação de
