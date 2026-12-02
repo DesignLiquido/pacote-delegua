@@ -590,6 +590,12 @@ classe Cli {
         se pacote.pacoteNpm != "" {
             isto.saida("Pacote NPM:    " + pacote.pacoteNpm)
         }
+        se pacote.bloqueado {
+            isto.saida("")
+            isto.saida("BLOQUEADO pela Pacoteca: " + pacote.motivo())
+            isto.saida("Este pacote não pode ser instalado. Se ele estiver no seu pacoteca.jsonc, remova-o com \"pacote remover " + pacote.nome + "\".")
+            retorna
+        }
 
         var versoes: VersaoRegistro[] = []
         tente {

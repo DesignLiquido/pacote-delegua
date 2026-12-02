@@ -6,7 +6,7 @@
 // Níveis de verificação da pacoteca-api: "nao_verificado", "em_analise", "verificado",
 // "certificado" e "suspenso". Realizações de Delégua: "node", "llvm" e "cgd".
 
-importar { analisarJsonc, campoTexto, lerListaTexto, lerDicionarioTexto } de "./jsonc"
+importar { analisarJsonc, campoTexto, campoLogico, lerListaTexto, lerDicionarioTexto } de "./jsonc"
 
 // O arquivo que declara o pacote e suas dependências.
 funcao nomeManifesto(): texto {
@@ -81,6 +81,10 @@ classe PacoteRegistro {
     nivelVerificacao: texto
     pacoteNpm: texto
     pontoDeEntrada: texto
+    // A Pacoteca bloqueou o pacote (por exemplo, por ser malicioso): ele não pode ser
+    // instalado, e o registro não serve mais as versões dele.
+    bloqueado: lógico
+    motivoBloqueio: texto
 
     construtor(nome: texto, urlRepositorio: texto) {
         isto.id = ""
@@ -92,6 +96,17 @@ classe PacoteRegistro {
         isto.nivelVerificacao = ""
         isto.pacoteNpm = ""
         isto.pontoDeEntrada = ""
+        isto.bloqueado = falso
+        isto.motivoBloqueio = ""
+    }
+
+    // O motivo do bloqueio, ou um texto padrão se o registro não informou.
+    motivo(): texto {
+        var aparado: texto = isto.motivoBloqueio.aparar()
+        se aparado == "" {
+            retorna "sem motivo informado"
+        }
+        retorna aparado
     }
 }
 
@@ -195,6 +210,8 @@ funcao pacoteRegistroDeJson(objeto: texto): PacoteRegistro {
     pacote.nivelVerificacao = campoTexto(objeto, "nivelVerificacao")
     pacote.pacoteNpm = campoTexto(objeto, "pacoteNpm")
     pacote.pontoDeEntrada = campoTexto(objeto, "pontoDeEntrada")
+    pacote.bloqueado = campoLogico(objeto, "bloqueado")
+    pacote.motivoBloqueio = campoTexto(objeto, "motivoBloqueio")
     retorna pacote
 }
 

@@ -157,4 +157,41 @@ var trava10 = resolver(fonte10, BuscadorOrigens("", ClienteGit()), raiz10, Trava
 var mat10: PacoteTravado = trava10.obter("mat")
 v.verificar(mat10.hashCommit == "hash-1.0.0" e trava10.formato == 1, "trava do resultado")
 
+// TestResolvePacoteBloqueadoNaRaiz
+var fonte11 = FonteMemoria()
+fonte11.adicionarVersao("malicioso", publicada("1.0.0", nenhuma))
+fonte11.adicionarVersao("mat", publicada("1.0.0", nenhuma))
+fonte11.bloquear("malicioso", "rouba credenciais")
+var raiz11: dicionário = {}
+raiz11["malicioso"] = "^1.0.0"
+raiz11["mat"] = "^1.0.0"
+var erro11 = erroAoResolver(fonte11, raiz11, Trava())
+v.contem(erro11, "'malicioso' foi bloqueado", "bloqueado na raiz")
+v.contem(erro11, "rouba credenciais", "motivo do bloqueio")
+v.contem(erro11, "pacoteca.jsonc exige malicioso ^1.0.0", "quem exige o bloqueado")
+v.contem(erro11, "Remova-o do projeto com \"pacote remover malicioso\"", "como remover o bloqueado")
+v.verificar(fonte11.consultas("malicioso") == 0, "versões de pacote bloqueado não são consultadas")
+
+// TestResolveListaTodosOsBloqueados
+var fonte12 = FonteMemoria()
+fonte12.adicionarVersao("app", publicada("1.0.0", ["ruim@^2.0.0", "outro@*"]))
+fonte12.adicionarVersao("lib", publicada("1.0.0", ["ruim@^2.0.0"]))
+fonte12.adicionarVersao("ruim", publicada("2.0.0", ["dep-do-ruim@*"]))
+fonte12.adicionarVersao("outro", publicada("1.0.0", nenhuma))
+fonte12.adicionarVersao("dep-do-ruim", publicada("1.0.0", nenhuma))
+fonte12.bloquear("ruim", "malware")
+fonte12.bloquear("outro", "spam")
+var raiz12: dicionário = {}
+raiz12["app"] = "*"
+raiz12["lib"] = "*"
+var erro12 = erroAoResolver(fonte12, raiz12, Trava())
+v.contem(erro12, "estes pacotes foram bloqueados", "vários bloqueados")
+v.contem(erro12, "outro — motivo: spam", "primeiro bloqueado")
+v.contem(erro12, "ruim — motivo: malware", "segundo bloqueado")
+v.contem(erro12, "app@1.0.0 exige ruim ^2.0.0", "exigido por app")
+v.contem(erro12, "lib@1.0.0 exige ruim ^2.0.0", "exigido por lib")
+v.contem(erro12, "atualize-o", "como lidar com bloqueado indireto")
+v.verificar(nao erro12.inclui("pacote remover"), "bloqueado indireto não se remove do pacoteca.jsonc")
+v.verificar(fonte12.consultas("dep-do-ruim") == 0, "dependências de pacote bloqueado não são resolvidas")
+
 v.finalizar()

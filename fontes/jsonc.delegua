@@ -116,6 +116,19 @@ funcao campoInteiro(objeto: texto, nome: texto): inteiro {
     retorna resultado
 }
 
+funcao campoLogico(objeto: texto, nome: texto): lógico {
+    var json = importar("json")
+    se nao json.contemCampo(objeto, nome) {
+        retorna falso
+    }
+    var valor = json.obterCampo(objeto, nome)
+    se json.tipo(valor) != "logico" {
+        retorna falso
+    }
+    var resultado: lógico = json.valorLogico(valor)
+    retorna resultado
+}
+
 // Acrescenta a `destino` os textos do vetor JSON `objeto[nome]`.
 funcao lerListaTexto(objeto: texto, nome: texto, destino: texto[]) {
     var json = importar("json")
