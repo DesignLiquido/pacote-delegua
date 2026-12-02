@@ -1,7 +1,7 @@
 name: Binários
 
 # Compila o `pacote` para todos os alvos e verifica cada executável no seu sistema. Com uma tag
-# `vX.Y.Z`, cria também um lançamento em RASCUNHO, que só fica público quando alguém o publica.
+# `vX.Y.Z`, publica automaticamente o lançamento com os binários e o SHA256SUMS.
 on:
   push:
     tags:
@@ -129,8 +129,8 @@ jobs:
           chmod +x "$programa"
           testes/binario.sh "$programa" "${{ needs.compilar.outputs.versao }}"
 
-  rascunho:
-    name: Lançamento em rascunho
+  lancamento:
+    name: Publicar lançamento
     if: github.ref_type == 'tag'
     needs: [compilar, verificar]
     runs-on: ubuntu-24.04
@@ -143,11 +143,11 @@ jobs:
           name: binarios
           path: binarios
 
-      - name: Rascunho do lançamento
+      - name: Publicação do lançamento
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           (cd binarios && sha256sum -c SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
             --title "pacote ${{ needs.compilar.outputs.versao }}" binarios/*

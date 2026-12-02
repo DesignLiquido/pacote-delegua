@@ -107,7 +107,7 @@ A URL da pacoteca-api vem da variável `PACOTECA_URL` (padrão: `https://api.pac
 
 ### Executáveis de publicação
 
-`ferramentas/compilar-binarios.sh` compila, com o [zig](https://ziglang.org), os executáveis de Linux, macOS e Windows (amd64 e arm64) em `binarios/`. No Linux e no macOS, eles usam a libcurl do sistema. O fluxo de trabalho `Binários` faz o mesmo e verifica cada um no seu sistema; com uma tag `vX.Y.Z` igual à versão de `fontes/cli.delegua`, cria um lançamento em rascunho.
+`ferramentas/compilar-binarios.sh` compila, com o [zig](https://ziglang.org), os executáveis de Linux, macOS e Windows (amd64 e arm64) em `binarios/`. No Linux e no macOS, eles usam a libcurl do sistema. O fluxo de trabalho `Binários` faz o mesmo e verifica cada um no seu sistema; com uma tag `vX.Y.Z` igual à versão de `fontes/cli.delegua`, publica automaticamente um lançamento com os executáveis e o `SHA256SUMS`.
 
 ## Testes
 
