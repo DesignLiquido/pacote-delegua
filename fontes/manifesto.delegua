@@ -438,6 +438,17 @@ funcao ehNomeManifestoValido(nome: texto): lógico {
     retorna verdadeiro
 }
 
+// Nome padrão de um projeto: o do seu diretório (vazio: o atual).
+funcao nomeProjetoPadrao(diretorio: texto): texto {
+    var arquivos = importar("arquivos")
+    var caminho = diretorio
+    se caminho == "" {
+        caminho = arquivos.diretorioAtual()
+    }
+    var nome: texto = arquivos.nomeBase(caminho)
+    retorna nome
+}
+
 // Conteúdo de um pacoteca.jsonc novo.
 funcao novoManifesto(nome: texto): texto {
     var linhas: texto[] = []
@@ -445,7 +456,7 @@ funcao novoManifesto(nome: texto): texto {
     linhas.adicionar("  \"nome\": " + textoJson(nome) + ",")
     linhas.adicionar("  \"descricao\": \"\",")
     linhas.adicionar("  \"versao\": \"0.1.0\",")
-    linhas.adicionar("  \"realizacoes\": [\"node\", \"llvm\"],")
+    linhas.adicionar("  \"realizacoes\": [\"llvm\"],")
     linhas.adicionar("  \"dependencias\": {}")
     linhas.adicionar("}")
     retorna linhas.juntar("\n") + "\n"

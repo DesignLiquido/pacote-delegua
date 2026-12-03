@@ -8,7 +8,7 @@
 
 importar { PacoteRegistro, VersaoRegistro, PacotecaJsonc, lerPacotecaJsonc, nomeManifesto } de "./modelos"
 importar { ErroJsonc } de "./jsonc"
-importar { novoManifesto, gravarManifesto, ehNomeManifestoValido } de "./manifesto"
+importar { novoManifesto, gravarManifesto, ehNomeManifestoValido, nomeProjetoPadrao } de "./manifesto"
 importar { ClienteRegistro, ErroRegistro } de "./registro"
 importar { FonteRegistro } de "./resolvedor"
 importar { Instalador, OpcoesInstalacao } de "./instalador"
@@ -245,7 +245,7 @@ funcao ajudaComando(comando: texto): texto {
         retorna "Cria um pacoteca.jsonc no diretório atual.\n\nUso:\n  pacote iniciar [opções]\n\nOpções:\n  -n, --nome <nome>  nome do projeto (padrão: nome do diretório)\n\nExemplos:\n  pacote iniciar\n  pacote iniciar --nome meu-projeto"
     }
     se comando == "instalar" {
-        retorna "Instala pacotes Delégua a partir do registro.\n\nSem argumentos, instala as dependências declaradas no pacoteca.jsonc local e as\ndependências delas. Com o nome de um pacote, instala aquele pacote (e as dependências\ndele), opcionalmente com uma restrição de versão, e o acrescenta às dependências do\npacoteca.jsonc.\n\nAs versões escolhidas, com o commit exato de cada uma, ficam no pacoteca.trava.\nInstalações seguintes reutilizam essas versões enquanto elas atenderem ao pacoteca.jsonc.\nVersione o pacoteca.trava junto com o projeto.\n\nRestrições aceitas: 1.2.3, ^1.2.0, ~1.2.0, >=1.0.0 <2.0.0, 1.x, *, ^1.0.0 || ^2.0.0\n\nNo lugar da restrição, uma dependência pode indicar de onde o pacote vem:\n  local://caminho/do/pacote               diretório local (relativo à raiz do projeto)\n  github://dono/repositorio[#referencia]  GitHub; referencia é uma tag, ramo ou commit\n\nUso:\n  pacote instalar [nome[@restricao]] [opções]\n\nOpções:\n  -r, --realizacao <nome>  realização alvo: node, llvm ou cgd (padrão: as do pacoteca.jsonc; sem elas, todas)\n      --congelado          falha se o pacoteca.trava precisar mudar, em vez de atualizá-lo\n\nExemplos:\n  pacote instalar\n  pacote instalar matematica\n  pacote instalar matematica@^1.2.0\n  pacote instalar matematica --realizacao llvm\n  pacote instalar liquido@github://DesignLiquido/liquido-delegua\n  pacote instalar --congelado          # em CI: falha se o pacoteca.trava precisar mudar"
+        retorna "Instala pacotes Delégua a partir do registro.\n\nSem argumentos, instala as dependências declaradas no pacoteca.jsonc local e as\ndependências delas. Com o nome de um pacote, instala aquele pacote (e as dependências\ndele), opcionalmente com uma restrição de versão, e o acrescenta às dependências do\npacoteca.jsonc (criado, como em \"pacote iniciar\", se não existir).\n\nAs versões escolhidas, com o commit exato de cada uma, ficam no pacoteca.trava.\nInstalações seguintes reutilizam essas versões enquanto elas atenderem ao pacoteca.jsonc.\nVersione o pacoteca.trava junto com o projeto.\n\nRestrições aceitas: 1.2.3, ^1.2.0, ~1.2.0, >=1.0.0 <2.0.0, 1.x, *, ^1.0.0 || ^2.0.0\n\nNo lugar da restrição, uma dependência pode indicar de onde o pacote vem:\n  local://caminho/do/pacote               diretório local (relativo à raiz do projeto)\n  github://dono/repositorio[#referencia]  GitHub; referencia é uma tag, ramo ou commit\n\nUso:\n  pacote instalar [nome[@restricao]] [opções]\n\nOpções:\n  -r, --realizacao <nome>  realização alvo: node, llvm ou cgd (padrão: as do pacoteca.jsonc; sem elas, todas)\n      --congelado          falha se o pacoteca.trava precisar mudar, em vez de atualizá-lo\n\nExemplos:\n  pacote instalar\n  pacote instalar matematica\n  pacote instalar matematica@^1.2.0\n  pacote instalar matematica --realizacao llvm\n  pacote instalar liquido@github://DesignLiquido/liquido-delegua\n  pacote instalar --congelado          # em CI: falha se o pacoteca.trava precisar mudar"
     }
     se comando == "atualizar" {
         retorna "Atualiza as dependências para a versão mais recente que o pacoteca.jsonc permite (ou, para\ndependências github://, para o commit mais recente da tag ou do ramo), e o pacoteca.trava.\n\nSem argumentos, atualiza todas. Com o nome de um pacote, só aquele.\n\nUso:\n  pacote atualizar [nome] [opções]\n\nOpções:\n  -r, --realizacao <nome>  realização alvo: node, llvm ou cgd (padrão: as do pacoteca.jsonc; sem elas, todas)"
@@ -461,11 +461,7 @@ classe Cli {
         }
         var nome = nomePedido
         se nome == "" {
-            var diretorio = isto.diretorio
-            se diretorio == "" {
-                diretorio = arquivos.diretorioAtual()
-            }
-            nome = arquivos.nomeBase(diretorio)
+            nome = nomeProjetoPadrao(isto.diretorio)
         }
         se nao ehNomeManifestoValido(nome) {
             falhar ErroCli("nome inválido: \"" + nome + "\" (use letras sem acento, números, '-' e '_'; informe outro com --nome)")

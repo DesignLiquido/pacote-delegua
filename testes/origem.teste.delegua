@@ -287,7 +287,7 @@ v.contem(limpa.textoSaida, "foi mantido", "aviso do pacote mantido")
 v.verificar(existeTeste("limpa/pacotes/llvm/b/b.delegua"), "dependência que continua necessária mantida")
 v.verificar(existeTeste("limpa/pacotes/llvm/manual/x.txt"), "diretório que não veio da trava é mantido")
 
-// Sem manifesto, a sugestão é a própria origem.
+// Sem manifesto, um é criado e declara a própria origem.
 arquivos.criarDiretorio(caminhoTeste("solto"))
 var solto = novoInstalador("solto", vazia)
 v.igual(erroAoInstalar(solto, "gh@github://Dono/repo"), "", "instalar sem manifesto")

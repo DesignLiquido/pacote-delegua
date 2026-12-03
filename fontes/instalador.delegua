@@ -8,7 +8,7 @@
 importar { PacotecaJsonc, lerPacotecaJsonc, nomeManifesto } de "./modelos"
 importar { ErroJsonc } de "./jsonc"
 importar { gravarAtalhos } de "./executaveis"
-importar { definirDependencia, removerDependencia, gravarManifesto, ErroManifesto } de "./manifesto"
+importar { definirDependencia, removerDependencia, gravarManifesto, novoManifesto, ehNomeManifestoValido, nomeProjetoPadrao, ErroManifesto } de "./manifesto"
 importar { Trava, PacoteTravado, lerTrava, gravarTrava, travasIguais, nomeArquivoTrava } de "./trava"
 importar { Fonte, Resultado, Resolvido, resolver, abreviar } de "./resolvedor"
 importar { Origem, BuscadorOrigens, analisarOrigem, prefixoLocal } de "./origem"
@@ -349,15 +349,47 @@ classe Instalador {
     // Instala um pacote pelo nome, opcionalmente com restrição de versão ("matematica",
     // "matematica@^1.2.0").
     //
-    // Se houver pacoteca.jsonc, as demais dependências declaradas são resolvidas juntas,
-    // para que o pacoteca.trava continue completo e consistente, e o pacote é acrescentado
-    // (ou atualizado) em "dependencias". Com --congelado, o pacoteca.jsonc não é alterado.
+    // As demais dependências declaradas no pacoteca.jsonc são resolvidas juntas, para que o
+    // pacoteca.trava continue completo e consistente, e o pacote é acrescentado (ou
+    // atualizado) em "dependencias". Com --congelado, o pacoteca.jsonc não é alterado.
     instalarPacote(especificacao: texto) {
         var pedido = separarEspecificacao(especificacao)
         se pedido.nome == "" {
             falhar ErroInstalacao("nome de pacote vazio")
         }
 
+        // Sem pacoteca.jsonc, um é criado (como "pacote iniciar" faria), para que o pacote
+        // seja declarado e o pacoteca.trava gravado. Com --congelado, nada é criado.
+        var manifestoCriado = falso
+        se nao isto.temManifesto() e nao isto.opcoes.congelado {
+            isto.criarManifesto()
+            manifestoCriado = verdadeiro
+        }
+        var concluido = falso
+        tente {
+            isto.instalarPacoteComManifesto(pedido)
+            concluido = verdadeiro
+        } finalmente {
+            // Uma instalação que falhou não deixa um pacoteca.jsonc criado por ela.
+            se manifestoCriado e nao concluido {
+                var arquivos = importar("arquivos")
+                arquivos.remover(isto.caminho(nomeManifesto()))
+            }
+        }
+    }
+
+    // Cria um pacoteca.jsonc com o nome do diretório do projeto ("projeto" se ele não servir
+    // como nome de pacote).
+    criarManifesto() {
+        var nome: texto = nomeProjetoPadrao(isto.opcoes.diretorio)
+        se nao ehNomeManifestoValido(nome) {
+            nome = "projeto"
+        }
+        gravarManifesto(novoManifesto(nome), isto.caminho(nomeManifesto()))
+        isto.saida(nomeManifesto() + " criado para '" + nome + "'.")
+    }
+
+    instalarPacoteComManifesto(pedido: Especificacao) {
         var possuiManifesto: lógico = isto.temManifesto()
         var raiz: dicionário = {}
         var declarada = ""
@@ -393,7 +425,7 @@ classe Instalador {
                 sugestao = pedido.restricao
             }
             isto.saida("")
-            isto.saida("Sem " + nomeManifesto() + " neste diretório: o " + nomeArquivoTrava() + " não foi gravado. Use \"pacote iniciar\" antes, ou crie um " + nomeManifesto() + " com:")
+            isto.saida("Sem " + nomeManifesto() + " neste diretório (--congelado): o " + nomeArquivoTrava() + " não foi gravado. Use \"pacote iniciar\" antes, ou crie um " + nomeManifesto() + " com:")
             isto.saida("  \"dependencias\": { \"" + pedido.nome + "\": \"" + sugestao + "\" }")
             retorna
         }

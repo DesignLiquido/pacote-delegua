@@ -73,11 +73,11 @@ para (var r = 0; r < remocoes.tamanho(); r = r + 3) {
 var sequencia = definirOuErro(novoManifesto("app"), "liquido", "github://DesignLiquido/liquido-delegua#v1")
 sequencia = definirOuErro(sequencia, "b", "local://C:/x")
 sequencia = definirOuErro(sequencia, "liquido", "^2.0.0")
-v.igual(sequencia, "{\n  \"nome\": \"app\",\n  \"descricao\": \"\",\n  \"versao\": \"0.1.0\",\n  \"realizacoes\": [\"node\", \"llvm\"],\n  \"dependencias\": {\n    \"liquido\": \"^2.0.0\",\n    \"b\": \"local://C:/x\"\n  }\n}\n", "edições em sequência")
+v.igual(sequencia, "{\n  \"nome\": \"app\",\n  \"descricao\": \"\",\n  \"versao\": \"0.1.0\",\n  \"realizacoes\": [\"llvm\"],\n  \"dependencias\": {\n    \"liquido\": \"^2.0.0\",\n    \"b\": \"local://C:/x\"\n  }\n}\n", "edições em sequência")
 
 var novo: PacotecaJsonc = lerPacotecaJsonc(novoManifesto("app"))
 var realizacoes: texto[] = novo.realizacoes
-v.igual(novo.nome + " " + novo.versao + " " + realizacoes.juntar(","), "app 0.1.0 node,llvm", "manifesto novo")
+v.igual(novo.nome + " " + novo.versao + " " + realizacoes.juntar(","), "app 0.1.0 llvm", "manifesto novo")
 
 var validos: texto[] = ["a", "novo-projeto", "a_1", "1a"]
 para cada nome em validos {

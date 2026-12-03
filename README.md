@@ -59,7 +59,7 @@ pacote iniciar
 pacote instalar liquido@github://DesignLiquido/liquido-delegua
 ```
 
-`iniciar` cria o `pacoteca.jsonc`, e `instalar <pacote>` acrescenta o pacote a `"dependencias"`. São instaladas as realizações declaradas no `pacoteca.jsonc`; `--realizacao` escolhe uma.
+`iniciar` cria o `pacoteca.jsonc`, e `instalar <pacote>` acrescenta o pacote a `"dependencias"`. O `iniciar` é opcional: sem `pacoteca.jsonc`, `instalar <pacote>` cria um com o nome do diretório (exceto com `--congelado`). São instaladas as realizações declaradas no `pacoteca.jsonc`; `--realizacao` escolhe uma.
 
 `pacote atualizar [nome]` busca versões e commits mais recentes dentro do que o `pacoteca.jsonc` permite, e `pacote remover <nome>` tira uma dependência. Pacotes do `pacoteca.trava` que deixam de ser necessários são apagados de `pacotes/`, exceto os que têm alterações locais.
 

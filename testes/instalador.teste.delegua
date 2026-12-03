@@ -185,8 +185,25 @@ var semManifesto = novoInstaladorTeste("sem-manifesto", fonteExemplo("verificado
 semManifesto.instalarPacote("texto@~2.0.0")
 var clonesSem: texto[] = semManifesto.clones
 v.igual(clonesSem.juntar("|"), "pacotes/node/texto v2.0.1@hash-2.0.1", "clone sem manifesto")
-v.verificar(nao arquivos.existe(caminhoTrava(semManifesto)), "sem pacoteca.jsonc, o pacoteca.trava não é gravado")
-v.contem(semManifesto.textoSaida, "\"texto\": \"^2.0.1\"", "sugestão de dependência sem manifesto")
+var caminhoCriado = arquivos.juntarCaminhos(semManifesto.opcoes.diretorio, nomeManifesto())
+v.verificar(arquivos.existe(caminhoCriado), "sem pacoteca.jsonc, um é criado")
+var criado: texto = arquivos.lerTexto(caminhoCriado)
+v.contem(criado, "\"nome\": \"sem-manifesto\"", "nome do diretório no pacoteca.jsonc criado")
+v.contem(criado, "\"texto\": \"~2.0.0\"", "dependência declarada no pacoteca.jsonc criado")
+v.verificar(arquivos.existe(caminhoTrava(semManifesto)), "sem pacoteca.jsonc, o pacoteca.trava é gravado")
+v.contem(semManifesto.textoSaida, "pacoteca.jsonc criado", "aviso de pacoteca.jsonc criado")
+
+// TestInstalarPacoteSemManifestoFalhaNaoCriaManifesto
+var semManifestoFalha = novoInstaladorTeste("sem-manifesto-falha", fonteExemplo("verificado"), "node", "")
+v.contem(erroAoInstalar(semManifestoFalha, "inexistente"), "inexistente", "pacote inexistente falha")
+v.verificar(nao arquivos.existe(arquivos.juntarCaminhos(semManifestoFalha.opcoes.diretorio, nomeManifesto())), "instalação que falha não deixa pacoteca.jsonc")
+
+// TestInstalarPacoteSemManifestoCongelado
+var semManifestoCongelado = novoInstaladorTeste("sem-manifesto-congelado", fonteExemplo("verificado"), "node", "")
+semManifestoCongelado.opcoes.congelado = verdadeiro
+v.contem(erroAoInstalar(semManifestoCongelado, "texto@~2.0.0"), "desatualizado", "com --congelado e sem pacoteca.trava, a instalação falha")
+v.verificar(nao arquivos.existe(arquivos.juntarCaminhos(semManifestoCongelado.opcoes.diretorio, nomeManifesto())), "com --congelado, o pacoteca.jsonc não é criado")
+v.verificar(nao arquivos.existe(caminhoTrava(semManifestoCongelado)), "com --congelado e sem pacoteca.jsonc, o pacoteca.trava não é gravado")
 
 // TestInstalarPacoteNaoDeclaradoSugereLinha
 var naoDeclarado = novoInstaladorTeste("nao-declarado", fonteExemplo("verificado"), "node", "{\"nome\": \"app\", \"dependencias\": {\"texto\": \"~2.0.0\"}}")
