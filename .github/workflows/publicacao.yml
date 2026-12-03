@@ -103,7 +103,6 @@ jobs:
           - { alvo: linux-amd64, sistema: ubuntu-22.04 }
           - { alvo: linux-arm64, sistema: ubuntu-22.04-arm }
           - { alvo: darwin-amd64, sistema: macos-15-intel }
-          - { alvo: darwin-arm64, sistema: macos-15 }
           - { alvo: windows-amd64, sistema: windows-2022, extensao: .exe }
           - { alvo: windows-arm64, sistema: windows-11-arm, extensao: .exe }
 
@@ -126,6 +125,39 @@ jobs:
       - name: Verificação
         run: |
           programa="binarios/pacote-${{ matrix.alvo }}${{ matrix.extensao }}"
+          chmod +x "$programa"
+          testes/binario.sh "$programa" "${{ needs.compilar.outputs.versao }}"
+
+  # Verificação opcional do darwin-arm64: os executores macOS arm64 hospedados pelo GitHub
+  # às vezes nem chegam a pegar o trabalho, por falta de capacidade. Fica fora de `needs`
+  # do lançamento para não bloqueá-lo. O executável continua sendo compilado e publicado.
+  # Voltar para a matriz de `verificar` quando o GitHub melhorar a oferta desses executores.
+  verificar-opcional:
+    name: Verificar darwin-arm64 (opcional)
+    needs: compilar
+    runs-on: macos-15
+    timeout-minutes: 15
+    continue-on-error: true
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: binarios
+          path: binarios
+
+      - name: Verificação
+        run: |
+          programa="binarios/pacote-darwin-arm64"
           chmod +x "$programa"
           testes/binario.sh "$programa" "${{ needs.compilar.outputs.versao }}"
 
