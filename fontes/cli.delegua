@@ -299,6 +299,17 @@ funcao ehComando(nome: texto): lógico {
     retorna falso
 }
 
+// Comandos que precisam de pelo menos um argumento posicional.
+funcao exigeArgumento(comando: texto): lógico {
+    var comandos: texto[] = ["remover", "info", "publicar", "sincronizar", "publicar-versao"]
+    para cada nome em comandos {
+        se nome == comando {
+            retorna verdadeiro
+        }
+    }
+    retorna falso
+}
+
 // Nível de verificação colorido: verde se aprovado, amarelo em análise, vermelho nos demais.
 funcao estiloVerificacao(t: Terminal, nivel: texto): texto {
     se nivel == "verificado" ou nivel == "certificado" {
@@ -413,6 +424,12 @@ classe Cli {
             se analisados.pedeAjuda {
                 isto.saida(isto.terminal.ajuda(ajudaComando(comando)))
                 retorna 0
+            }
+            // Sem o argumento obrigatório, a ajuda do comando diz mais que a contagem de
+            // argumentos. Sai com 1, porque o comando não foi executado.
+            se analisados.posicionais.tamanho() == 0 e exigeArgumento(comando) {
+                isto.saida(isto.terminal.ajuda(ajudaComando(comando)))
+                retorna 1
             }
             isto.executarComando(analisados)
         } pegue (erro: Excecao) {
