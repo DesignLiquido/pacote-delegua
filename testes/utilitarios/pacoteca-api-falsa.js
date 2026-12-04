@@ -7,7 +7,9 @@
 // POST /pacotes/{nome}/sincronizar. Erros vêm como {"erro": "..."}; os POST exigem
 // "Authorization: Bearer token-teste". GET /ultima devolve a última requisição recebida, e
 // POST /__teste/registrar ({ pacote, versoes }) registra um pacote durante os testes e
-// POST /__teste/reiniciar volta aos dados iniciais.
+// POST /__teste/reiniciar volta aos dados iniciais. GET /__lancamentos/{tag} imita a API de
+// lançamentos do GitHub (devolve {"tag_name": tag}; 403 sem User-Agent ou com a tag
+// sem-user-agent).
 const fs = require('fs');
 const http = require('http');
 

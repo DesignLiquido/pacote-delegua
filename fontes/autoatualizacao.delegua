@@ -1,4 +1,4 @@
-// Comando autoatualizar: troca o executável do pacote pela versão mais recente (ou por uma
+// Comando atualizar-se: troca o executável do pacote pela versão mais recente (ou por uma
 // versão informada) dos lançamentos do GitHub.
 //
 // O delegua-llvm ainda não baixa arquivos binários (o módulo http devolve texto, que termina no
