@@ -21,14 +21,14 @@ on:
           - npm
           - git
       versao:
-        description: 'Versão do npm (ex.: ^11.1.0) ou ramo, tag ou commit do git'
+        description: 'Versão do npm (ex.: ^11.1.1) ou ramo, tag ou commit do git'
         required: false
         default: ''
 
 env:
   LLVM_VERSION_MAJOR: 23
   # Versão do delegua-llvm usada em push e PR.
-  DELEGUA_LLVM_NPM: '^11.1.0'
+  DELEGUA_LLVM_NPM: '^11.1.1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:

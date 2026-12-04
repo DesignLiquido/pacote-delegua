@@ -13,6 +13,7 @@ importar { Trava, PacoteTravado, lerTrava, gravarTrava, travasIguais, nomeArquiv
 importar { Fonte, Resultado, Resolvido, resolver, abreviar } de "./resolvedor"
 importar { Origem, BuscadorOrigens, analisarOrigem, prefixoLocal } de "./origem"
 importar { ClienteGit, jaInstalado } de "./git"
+importar { Terminal, terminalSemCores, removerEstilos } de "./terminal"
 
 classe ErroInstalacao herda Excecao {
     construtor(mensagem: texto) {
@@ -157,6 +158,8 @@ classe Instalador {
     // Toda a saída, uma linha por chamada a saida(). `imprimir` também a escreve no terminal.
     textoSaida: texto
     imprimir: lógico
+    // Cores e barra de progresso (sem cores por padrão; a Cli repassa o dela).
+    terminal: Terminal
 
     construtor(fonte: Fonte, opcoes: OpcoesInstalacao) {
         isto.fonte = fonte
@@ -169,12 +172,24 @@ classe Instalador {
         isto.chamadasNpm = []
         isto.textoSaida = ""
         isto.imprimir = verdadeiro
+        isto.terminal = terminalSemCores()
     }
 
+    // `linha` pode ter estilos do terminal; textoSaida guarda o texto sem eles. A barra de
+    // progresso, se houver, sai da frente e volta abaixo da linha.
     saida(linha: texto) {
-        isto.textoSaida = isto.textoSaida + linha + "\n"
+        isto.textoSaida = isto.textoSaida + removerEstilos(linha) + "\n"
         se isto.imprimir {
+            isto.terminal.esconderProgresso()
             escreva(linha)
+            isto.terminal.mostrarProgresso()
+        }
+    }
+
+    // Barra de progresso da instalação (só no terminal).
+    progresso(atual: inteiro, total: inteiro, rotulo: texto) {
+        se isto.imprimir {
+            isto.terminal.progresso(atual, total, rotulo)
         }
     }
 
@@ -224,7 +239,7 @@ classe Instalador {
         isto.usarRealizacoes(manifesto)
         var nomes: texto[] = manifesto.dependencias.chaves()
         se nomes.tamanho() == 0 {
-            isto.saida("Nenhuma dependência declarada em " + nomeManifesto() + ".")
+            isto.saida(isto.terminal.amarelo("Nenhuma dependência declarada em " + nomeManifesto() + "."))
             retorna
         }
         isto.instalar(manifesto.dependencias, "", verdadeiro, lerTrava(isto.caminho(nomeArquivoTrava())))
@@ -269,12 +284,12 @@ classe Instalador {
                 var antigo: PacoteTravado = antes.obter(nome)
                 se antigo.versao != novo.versao ou antigo.hashCommit != novo.hashCommit {
                     mudancas = mudancas + 1
-                    isto.saida("  " + nome + ": " + descreverTravado(antigo) + " → " + descreverTravado(novo))
+                    isto.saida("  " + isto.terminal.marca("↑", "1;32") + isto.terminal.nome(nome) + ": " + isto.terminal.tenue(descreverTravado(antigo) + " → ") + isto.terminal.verde(descreverTravado(novo)))
                 }
             }
         }
         se mudancas == 0 {
-            isto.saida("Tudo já está atualizado.")
+            isto.saida(isto.terminal.sucesso("Tudo já está atualizado."))
         }
     }
 
@@ -298,7 +313,7 @@ classe Instalador {
             falhar ErroInstalacao("não foi possível editar o " + nomeManifesto() + ": " + erro.mensagem)
         }
         gravarManifesto(editado, caminhoManifesto)
-        isto.saida("'" + nome + "' removido de \"dependencias\" no " + nomeManifesto() + ".")
+        isto.saida(isto.terminal.sucesso("'" + isto.terminal.nome(nome) + "' removido de \"dependencias\" no " + nomeManifesto() + "."))
 
         var trava = lerTrava(isto.caminho(nomeArquivoTrava()))
         var raizes: texto[] = []
@@ -315,7 +330,7 @@ classe Instalador {
         }
         se nao travasIguais(trava, nova) {
             gravarTrava(nova, isto.caminho(nomeArquivoTrava()))
-            isto.saida(nomeArquivoTrava() + " atualizado.")
+            isto.saida(isto.terminal.sucesso(nomeArquivoTrava() + " atualizado."))
         }
     }
 
@@ -333,13 +348,13 @@ classe Instalador {
                     var destino = isto.caminho(relativo)
                     se nao isto.simulado e ehRealizacaoConhecida(realizacao) e arquivos.existe(destino) {
                         se isto.git.removerInstalado(destino, pacote.hashCommit) {
-                            isto.saida("  " + nome + "@" + pacote.versao + " (" + realizacao + ") removido")
+                            isto.saida("  " + isto.terminal.marca("-", "1;31") + isto.terminal.pacote(nome, pacote.versao) + isto.terminal.tenue(" (" + realizacao + ") ") + isto.terminal.vermelho("removido"))
                         } senao {
-                            isto.saida("  aviso: " + relativo + " não é mais necessário, mas foi mantido: tem alterações locais ou não foi instalado pelo pacote")
+                            isto.saida(isto.terminal.aviso("  aviso: " + relativo + " não é mais necessário, mas foi mantido: tem alterações locais ou não foi instalado pelo pacote"))
                         }
                     }
                     se realizacao == "node" e pacote.pacoteNpm != "" {
-                        isto.saida("  aviso: " + nome + " foi instalado pelo npm; remova com: npm uninstall " + pacote.pacoteNpm)
+                        isto.saida(isto.terminal.aviso("  aviso: " + nome + " foi instalado pelo npm; remova com: npm uninstall " + pacote.pacoteNpm))
                     }
                 }
             }
@@ -386,7 +401,7 @@ classe Instalador {
             nome = "projeto"
         }
         gravarManifesto(novoManifesto(nome), isto.caminho(nomeManifesto()))
-        isto.saida(nomeManifesto() + " criado para '" + nome + "'.")
+        isto.saida(isto.terminal.sucesso(nomeManifesto() + " criado para '" + isto.terminal.nome(nome) + "'."))
     }
 
     instalarPacoteComManifesto(pedido: Especificacao) {
@@ -443,10 +458,10 @@ classe Instalador {
                 var caminho = isto.caminho(nomeManifesto())
                 var conteudo: texto = arquivos.lerTexto(caminho)
                 gravarManifesto(definirDependencia(conteudo, nome, valor), caminho)
-                isto.saida(nomeManifesto() + " atualizado: " + linha)
+                isto.saida(isto.terminal.sucesso(nomeManifesto() + " atualizado: " + isto.terminal.ciano(linha)))
                 retorna
             } pegue (erro: ErroManifesto) {
-                isto.saida("  aviso: não foi possível atualizar o " + nomeManifesto() + ": " + erro.mensagem)
+                isto.saida(isto.terminal.aviso("  aviso: não foi possível atualizar o " + nomeManifesto() + ": " + erro.mensagem))
             }
         }
         isto.saida("")
@@ -469,7 +484,7 @@ classe Instalador {
     instalarResolvidos(raiz: dicionário, alvoDireto: texto, gravar: lógico, travaAtual: Trava): Resultado {
         var caminhoTrava = isto.caminho(nomeArquivoTrava())
 
-        isto.saida("Resolvendo dependências...")
+        isto.saida(isto.terminal.ciano("Resolvendo dependências..."))
         var resultado = resolver(isto.fonte, isto.origens, raiz, travaAtual)
 
         var novaTrava: Trava = resultado.paraTrava()
@@ -478,9 +493,10 @@ classe Instalador {
             falhar ErroInstalacao("o " + nomeArquivoTrava() + " está desatualizado em relação ao " + nomeManifesto() + "; rode 'pacote instalar' sem --congelado e versione o resultado")
         }
 
-        var nomes: texto[] = resultado.nomes()
-        para cada nome em nomes {
-            isto.instalarResolvido(resultado.obter(nome), nome == alvoDireto)
+        tente {
+            isto.instalarTodos(resultado, alvoDireto)
+        } finalmente {
+            isto.terminal.terminarProgresso()
         }
 
         se gravar {
@@ -491,9 +507,22 @@ classe Instalador {
         }
         se gravar e nao travaEmDia {
             gravarTrava(novaTrava, caminhoTrava)
-            isto.saida(nomeArquivoTrava() + " atualizado.")
+            isto.saida(isto.terminal.sucesso(nomeArquivoTrava() + " atualizado."))
         }
         retorna resultado
+    }
+
+    // Instala os pacotes resolvidos, com a barra de progresso.
+    instalarTodos(resultado: Resultado, alvoDireto: texto) {
+        var nomes: texto[] = resultado.nomes()
+        var total: inteiro = nomes.tamanho()
+        var feitos: inteiro = 0
+        para cada nome em nomes {
+            isto.progresso(feitos, total, nome)
+            isto.instalarResolvido(resultado.obter(nome), nome == alvoDireto)
+            feitos = feitos + 1
+        }
+        isto.progresso(total, total, "")
     }
 
     instalarResolvido(resolvido: Resolvido, direto: lógico) {
@@ -509,7 +538,7 @@ classe Instalador {
             se direto {
                 falhar ErroInstalacao("pacote '" + resolvido.nome + "' " + motivo + " (suporta: " + suportadas.juntar(", ") + ")")
             }
-            isto.saida("  " + resolvido.nome + "@" + pacote.versao + " ignorado: " + motivo)
+            isto.saida("  " + isto.terminal.marca("·", "2") + isto.terminal.pacote(resolvido.nome, pacote.versao) + isto.terminal.tenue(" ignorado: " + motivo))
             retorna
         }
 
@@ -517,7 +546,7 @@ classe Instalador {
         se pacote.origem != "" {
             // Um pacote local é do próprio usuário: sem aviso.
             se nao ehPacoteLocal(pacote) {
-                isto.saida("  aviso: " + resolvido.nome + "@" + pacote.versao + " vem de " + pacote.origem + " (commit " + abreviar(pacote.hashCommit) + "), sem a verificação de segurança da Pacoteca")
+                isto.saida(isto.terminal.aviso("  aviso: " + resolvido.nome + "@" + pacote.versao + " vem de " + pacote.origem + " (commit " + abreviar(pacote.hashCommit) + "), sem a verificação de segurança da Pacoteca"))
             }
             nivel = "verificado"
         }
@@ -525,7 +554,7 @@ classe Instalador {
             se nivel == "" {
                 nivel = "desconhecido"
             }
-            isto.saida("  aviso: " + resolvido.nome + "@" + pacote.versao + " ainda não passou na verificação de segurança (nível: " + nivel + ")")
+            isto.saida(isto.terminal.aviso("  aviso: " + resolvido.nome + "@" + pacote.versao + " ainda não passou na verificação de segurança (nível: " + nivel + ")"))
         }
 
         para cada realizacao em realizacoes {
@@ -565,7 +594,7 @@ classe Instalador {
 
         se realizacao == "node" e pacote.pacoteNpm != "" {
             var especificacao = isto.especificacaoNpmDe(pacote)
-            isto.saida("  " + resolvido.nome + "@" + pacote.versao + " (node) → npm install " + especificacao)
+            isto.saida("  " + isto.terminal.marca("+", "1;32") + isto.terminal.pacote(resolvido.nome, pacote.versao) + isto.terminal.tenue(" (node) → ") + isto.terminal.ciano("npm install " + especificacao))
             isto.executarNpm(["install", especificacao])
             retorna
         }
@@ -583,9 +612,9 @@ classe Instalador {
             }
         }
         se situacao == jaInstalado() {
-            isto.saida("  " + resolvido.nome + "@" + pacote.versao + " (" + realizacao + ") já instalado")
+            isto.saida("  " + isto.terminal.marca("=", "2") + isto.terminal.pacote(resolvido.nome, pacote.versao) + isto.terminal.tenue(" (" + realizacao + ") já instalado"))
         } senao {
-            isto.saida("  " + resolvido.nome + "@" + pacote.versao + " (" + realizacao + ") → " + relativo)
+            isto.saida("  " + isto.terminal.marca("+", "1;32") + isto.terminal.pacote(resolvido.nome, pacote.versao) + isto.terminal.tenue(" (" + realizacao + ") → ") + relativo)
         }
     }
 
@@ -596,6 +625,8 @@ classe Instalador {
             isto.chamadasNpm.adicionar(argumentos.juntar(" "))
             retorna
         }
+        // A saída do npm não pode se misturar com a barra de progresso.
+        isto.terminal.esconderProgresso()
         var npm = "npm"
         se processo.sistemaOperacional() == "windows" {
             npm = "npm.cmd"

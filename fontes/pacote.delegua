@@ -3,6 +3,7 @@
 //
 // Compilação: delegua-llvm fontes/pacote.delegua -o pacote
 importar { Cli, urlApiPadrao } de "./cli"
+importar { detectarTerminal } de "./terminal"
 
 var argumentos = importar("argumentos")
 var arquivos = importar("arquivos")
@@ -21,4 +22,5 @@ para (var i = 0; i < total; i = i + 1) {
 }
 
 var cli = Cli(url, "", arquivos.diretorioPessoal())
+cli.terminal = detectarTerminal()
 processo.sair(cli.executar(lista))

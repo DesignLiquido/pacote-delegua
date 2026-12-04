@@ -51,6 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/DesignLiquido/pacote-delegua/princi
 | `fontes/semver.delegua` | Versões semânticas: análise, comparação e texto |
 | `fontes/restricao.delegua` | Restrições no estilo do npm (`^1.2`, `~1`, `>=1 <2`, `1.x`, `\|\|`) |
 | `fontes/jsonc.delegua` | JSON com comentários, mais leitura tolerante de campos |
+| `fontes/terminal.delegua` | Cores e barra de progresso no terminal |
 
 ## Projeto novo
 
@@ -104,6 +105,8 @@ delegua-llvm fontes/pacote.delegua -o pacote
 O binário fica em `fontes/pacote` (`fontes/pacote.exe` no Windows).
 
 A URL da pacoteca-api vem da variável `PACOTECA_URL` (padrão: `https://api.pacoteca.net`). O `git` precisa estar instalado e no PATH, e o `npm` para pacotes com `pacoteNpm`.
+
+No terminal, a saída é colorida e `instalar`/`atualizar` mostram uma barra de progresso. Em arquivos, canais e CI, a saída é texto simples. `NO_COLOR` desliga as cores; `PACOTE_CORES=1` as liga fora de um terminal, e `PACOTE_CORES=0` as desliga.
 
 ### Executáveis de publicação
 

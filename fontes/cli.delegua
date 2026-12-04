@@ -14,6 +14,7 @@ importar { FonteRegistro } de "./resolvedor"
 importar { Instalador, OpcoesInstalacao } de "./instalador"
 importar { Executavel, encontrarProjeto, listarExecutaveis, encontrarExecutavel, executarComandoInstalado, interpretadorPadrao } de "./executaveis"
 importar { salvarToken, carregarToken, RetornoAutenticacao, abrirNavegador } de "./autenticacao"
+importar { Terminal, terminalSemCores, removerEstilos } de "./terminal"
 
 classe ErroCli herda Excecao {
     construtor(mensagem: texto) {
@@ -284,6 +285,17 @@ funcao ehComando(nome: texto): lógico {
     retorna falso
 }
 
+// Nível de verificação colorido: verde se aprovado, amarelo em análise, vermelho nos demais.
+funcao estiloVerificacao(t: Terminal, nivel: texto): texto {
+    se nivel == "verificado" ou nivel == "certificado" {
+        retorna t.verde(nivel)
+    }
+    se nivel == "em_analise" ou nivel == "pendente" {
+        retorna t.amarelo(nivel)
+    }
+    retorna t.vermelho(nivel)
+}
+
 funcao formatarRealizacoes(realizacoes: texto[]): texto {
     retorna realizacoes.juntar(",")
 }
@@ -306,6 +318,8 @@ classe Cli {
     textoSaida: texto
     textoErros: texto
     imprimir: lógico
+    // Cores e barra de progresso (sem cores por padrão; pacote.delegua usa detectarTerminal()).
+    terminal: Terminal
 
     construtor(urlApi: texto, diretorio: texto, pessoal: texto) {
         isto.urlApi = urlApi
@@ -317,11 +331,14 @@ classe Cli {
         isto.textoSaida = ""
         isto.textoErros = ""
         isto.imprimir = verdadeiro
+        isto.terminal = terminalSemCores()
     }
 
+    // `linha` pode ter estilos do terminal; textoSaida guarda o texto sem eles.
     saida(linha: texto) {
-        isto.textoSaida = isto.textoSaida + linha + "\n"
+        isto.textoSaida = isto.textoSaida + removerEstilos(linha) + "\n"
         se isto.imprimir {
+            isto.terminal.esconderProgresso()
             escreva(linha)
         }
     }
@@ -330,7 +347,8 @@ classe Cli {
         var processo = importar("processo")
         isto.textoErros = isto.textoErros + linha + "\n"
         se isto.imprimir {
-            processo.escreverErro(linha)
+            isto.terminal.esconderProgresso()
+            processo.escreverErro(isto.terminal.linhaErro(linha))
         }
     }
 
@@ -345,16 +363,16 @@ classe Cli {
     // Executa a linha de comando e devolve o código de saída (0 em sucesso).
     executar(argumentos: texto[]): inteiro {
         se argumentos.tamanho() == 0 {
-            isto.saida(ajudaGeral())
+            isto.saida(isto.terminal.ajuda(ajudaGeral()))
             retorna 0
         }
         var comando: texto = argumentos[0]
         se comando == "--help" ou comando == "-h" ou comando == "ajuda" ou comando == "help" {
-            isto.saida(ajudaGeral())
+            isto.saida(isto.terminal.ajuda(ajudaGeral()))
             retorna 0
         }
         se comando == "--version" ou comando == "-v" ou comando == "versao" {
-            isto.saida("pacote " + versaoPrograma())
+            isto.saida(isto.terminal.negrito("pacote") + " " + versaoPrograma())
             retorna 0
         }
         se nao ehComando(comando) {
@@ -373,7 +391,7 @@ classe Cli {
         tente {
             var analisados = analisarArgumentos(comando, restantes)
             se analisados.pedeAjuda {
-                isto.saida(ajudaComando(comando))
+                isto.saida(isto.terminal.ajuda(ajudaComando(comando)))
                 retorna 0
             }
             isto.executarComando(analisados)
@@ -467,7 +485,7 @@ classe Cli {
             falhar ErroCli("nome inválido: \"" + nome + "\" (use letras sem acento, números, '-' e '_'; informe outro com --nome)")
         }
         gravarManifesto(novoManifesto(nome), caminho)
-        isto.saida(nomeManifesto() + " criado para '" + nome + "'.")
+        isto.saida(isto.terminal.sucesso(nomeManifesto() + " criado para '" + isto.terminal.nome(nome) + "'."))
     }
 
     // Comandos instalar, atualizar e remover.
@@ -478,8 +496,10 @@ classe Cli {
         opcoes.diretorio = isto.diretorio
 
         var instalador = Instalador(FonteRegistro(isto.clienteRegistro(falso)), opcoes)
-        instalador.git.silencioso = isto.gitSilencioso
+        // Com a barra de progresso, o git não imprime o progresso dele.
+        instalador.git.silencioso = isto.gitSilencioso ou isto.terminal.cores
         instalador.imprimir = isto.imprimir
+        instalador.terminal = isto.terminal
         tente {
             var especificacao = ""
             se argumentos.posicionais.tamanho() > 0 {
@@ -526,9 +546,9 @@ classe Cli {
                 isto.saida("Nenhum pacote instalado oferece comandos.")
                 retorna
             }
-            isto.saida("Comandos disponíveis:")
+            isto.saida(isto.terminal.negrito("Comandos disponíveis:"))
             para cada executavel em executaveis {
-                isto.saida("  " + preencher(executavel.comando, 20) + " (" + executavel.pacote + ")")
+                isto.saida("  " + isto.terminal.ciano(preencher(executavel.comando, 20)) + " " + isto.terminal.tenue("(" + executavel.pacote + ")"))
             }
             retorna
         }
@@ -551,11 +571,11 @@ classe Cli {
             isto.saida("Nenhum pacote encontrado.")
             retorna
         }
-        isto.saida(preencher("NOME", 20) + " " + preencher("REALIZAÇÕES", 12) + " DESCRIÇÃO")
-        isto.saida(repetir("-", 70))
+        isto.saida(isto.terminal.negrito(preencher("NOME", 20) + " " + preencher("REALIZAÇÕES", 12) + " DESCRIÇÃO"))
+        isto.saida(isto.terminal.tenue(repetir("-", 70)))
         para cada pacote em pacotes {
             var realizacoes: texto[] = pacote.realizacoes
-            isto.saida(preencher(pacote.nome, 20) + " " + preencher(formatarRealizacoes(realizacoes), 12) + " " + pacote.descricao)
+            isto.saida(isto.terminal.nome(preencher(pacote.nome, 20)) + " " + isto.terminal.amarelo(preencher(formatarRealizacoes(realizacoes), 12)) + " " + pacote.descricao)
         }
     }
 
@@ -576,19 +596,20 @@ classe Cli {
             descricao = "(sem descrição)"
         }
         var realizacoes: texto[] = pacote.realizacoes
-        isto.saida("Nome:          " + pacote.nome)
-        isto.saida("Descrição:     " + descricao)
-        isto.saida("Repositório:   " + pacote.urlRepositorio)
-        isto.saida("Realizações:   " + formatarRealizacoes(realizacoes))
+        var t = isto.terminal
+        isto.saida(t.tenue("Nome:          ") + t.nome(pacote.nome))
+        isto.saida(t.tenue("Descrição:     ") + descricao)
+        isto.saida(t.tenue("Repositório:   ") + t.ciano(pacote.urlRepositorio))
+        isto.saida(t.tenue("Realizações:   ") + t.amarelo(formatarRealizacoes(realizacoes)))
         se pacote.nivelVerificacao != "" {
-            isto.saida("Verificação:   " + pacote.nivelVerificacao)
+            isto.saida(t.tenue("Verificação:   ") + estiloVerificacao(t, pacote.nivelVerificacao))
         }
         se pacote.pacoteNpm != "" {
-            isto.saida("Pacote NPM:    " + pacote.pacoteNpm)
+            isto.saida(t.tenue("Pacote NPM:    ") + pacote.pacoteNpm)
         }
         se pacote.bloqueado {
             isto.saida("")
-            isto.saida("BLOQUEADO pela Pacoteca: " + pacote.motivo())
+            isto.saida(t.estilo("1;31", "BLOQUEADO pela Pacoteca:") + " " + t.vermelho(pacote.motivo()))
             isto.saida("Este pacote não pode ser instalado. Se ele estiver no seu pacoteca.jsonc, remova-o com \"pacote remover " + pacote.nome + "\".")
             retorna
         }
@@ -603,16 +624,16 @@ classe Cli {
             retorna
         }
         isto.saida("")
-        isto.saida("Versões:")
+        isto.saida(t.negrito("Versões:"))
         para cada versao em versoes {
             se nao versao.publicada() {
-                isto.saida("  " + versao.versao + " (não publicada: sem tag)")
+                isto.saida("  " + t.tenue(versao.versao + " (não publicada: sem tag)"))
             } senao {
                 var hash = versao.hashCommit
                 se hash.tamanho() > 12 {
                     hash = hash.subtexto(0, 12)
                 }
-                isto.saida("  " + versao.versao + " (tag: " + versao.tagGitHub + ", commit: " + hash + ", verificação: " + versao.nivelVerificacao + ")")
+                isto.saida("  " + t.verde(versao.versao) + t.tenue(" (tag: " + versao.tagGitHub + ", commit: " + hash + ", verificação: ") + estiloVerificacao(t, versao.nivelVerificacao) + t.tenue(")"))
             }
         }
     }
@@ -621,15 +642,15 @@ classe Cli {
         var rede = importar("rede")
         se token != "" {
             salvarToken(isto.pessoal, token)
-            isto.saida("Token salvo com sucesso.")
+            isto.saida(isto.terminal.sucesso("Token salvo com sucesso."))
             retorna
         }
 
         var retorno = RetornoAutenticacao()
         var urlAutenticacao = isto.urlApi + "/autenticar/github?retorno_local=" + rede.codificarComponenteUrl(retorno.urlRetorno())
-        isto.saida("Abrindo o navegador para autenticação...")
+        isto.saida(isto.terminal.ciano("Abrindo o navegador para autenticação..."))
         isto.saida("Se o navegador não abrir, acesse:")
-        isto.saida("  " + urlAutenticacao)
+        isto.saida("  " + isto.terminal.estilo("4;36", urlAutenticacao))
         isto.saida("")
         abrirNavegador(urlAutenticacao)
 
@@ -640,24 +661,24 @@ classe Cli {
             retorno.fechar()
         }
         salvarToken(isto.pessoal, recebido)
-        isto.saida("Autenticado com sucesso!")
+        isto.saida(isto.terminal.sucesso("Autenticado com sucesso!"))
     }
 
     publicar(urlRepositorio: texto) {
         var cliente = isto.clienteRegistro(verdadeiro)
-        isto.saida("Publicando " + urlRepositorio + "...")
+        isto.saida(isto.terminal.ciano("Publicando ") + urlRepositorio + isto.terminal.ciano("..."))
         var pacote = cliente.publicarPacote(urlRepositorio)
         var realizacoes: texto[] = pacote.realizacoes
-        isto.saida("Pacote '" + pacote.nome + "' registrado com sucesso!")
-        isto.saida("  Realizações: " + formatarRealizacoes(realizacoes))
-        isto.saida("  Repositório: " + pacote.urlRepositorio)
+        isto.saida(isto.terminal.sucesso("Pacote '" + isto.terminal.nome(pacote.nome) + "' registrado com sucesso!"))
+        isto.saida(isto.terminal.tenue("  Realizações: ") + isto.terminal.amarelo(formatarRealizacoes(realizacoes)))
+        isto.saida(isto.terminal.tenue("  Repositório: ") + isto.terminal.ciano(pacote.urlRepositorio))
     }
 
     sincronizar(nome: texto) {
         var cliente = isto.clienteRegistro(verdadeiro)
-        isto.saida("Sincronizando " + nome + "...")
+        isto.saida(isto.terminal.ciano("Sincronizando ") + isto.terminal.nome(nome) + isto.terminal.ciano("..."))
         var pacote = cliente.sincronizarPacote(nome)
-        isto.saida("Pacote '" + pacote.nome + "' sincronizado.")
+        isto.saida(isto.terminal.sucesso("Pacote '" + isto.terminal.nome(pacote.nome) + "' sincronizado."))
     }
 
     // O pacoteca.jsonc do diretório do projeto, para publicar-versao.
@@ -702,16 +723,16 @@ classe Cli {
         }
 
         var cliente = isto.clienteRegistro(verdadeiro)
-        isto.saida("Publicando " + nome + " a partir da tag " + tag + "...")
+        isto.saida(isto.terminal.ciano("Publicando ") + isto.terminal.nome(nome) + isto.terminal.ciano(" a partir da tag ") + isto.terminal.negrito(tag) + isto.terminal.ciano("..."))
         var versao = cliente.publicarVersao(nome, tag)
         var realizacoes: texto[] = versao.realizacoes
-        isto.saida("Versão " + versao.versao + " de '" + nome + "' publicada.")
-        isto.saida("  Commit:      " + versao.hashCommit)
-        isto.saida("  Realizações: " + formatarRealizacoes(realizacoes))
-        isto.saida("  Verificação: " + versao.nivelVerificacao)
+        isto.saida(isto.terminal.sucesso("Versão " + isto.terminal.verde(versao.versao) + " de '" + isto.terminal.nome(nome) + "' publicada."))
+        isto.saida(isto.terminal.tenue("  Commit:      ") + versao.hashCommit)
+        isto.saida(isto.terminal.tenue("  Realizações: ") + isto.terminal.amarelo(formatarRealizacoes(realizacoes)))
+        isto.saida(isto.terminal.tenue("  Verificação: ") + estiloVerificacao(isto.terminal, versao.nivelVerificacao))
         se versao.nivelVerificacao == "em_analise" {
             isto.saida("")
-            isto.saida("A análise de segurança está em andamento. Acompanhe com: pacote info " + nome)
+            isto.saida(isto.terminal.amarelo("A análise de segurança está em andamento.") + " Acompanhe com: " + isto.terminal.ciano("pacote info " + nome))
         }
     }
 }
