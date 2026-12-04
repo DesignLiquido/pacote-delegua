@@ -56,6 +56,11 @@ cd "$base/projeto"
 
 echo "== iniciar e instalar"
 "$pacote" iniciar
+# O `iniciar` declara só a realização llvm. O delegua (delegua-node) lê os pacotes de
+# pacotes/node e o deldel, de pacotes/llvm: o projeto declara as duas.
+grep -qF '"realizacoes": ["llvm"],' pacoteca.jsonc || falhar "pacoteca.jsonc sem \"realizacoes\": [\"llvm\"]: $(cat pacoteca.jsonc)"
+sed 's/"realizacoes": \["llvm"\],/"realizacoes": ["node", "llvm"],/' pacoteca.jsonc > "$base/pacoteca.jsonc"
+mv "$base/pacoteca.jsonc" pacoteca.jsonc
 "$pacote" instalar "liquido@github://DesignLiquido/liquido-delegua"
 contem "$(cat pacoteca.jsonc)" '"liquido": "github://DesignLiquido/liquido-delegua"' "pacoteca.jsonc"
 [ -f pacoteca.trava ] || falhar "pacoteca.trava não foi criado"
