@@ -1,5 +1,5 @@
 // Comandos da linha de comando: iniciar, instalar, atualizar, remover, executar, ambiente, buscar, info, autenticar, publicar,
-// sincronizar e publicar-versao.
+// sincronizar, publicar-versao e atualizar-se.
 //
 // Porte de interno/comandos do pacote-go, que usa a biblioteca cobra. Aqui as opções são
 // analisadas por Cli.executar(), que recebe os argumentos e devolve o código de saída. A
@@ -16,6 +16,7 @@ importar { Executavel, encontrarProjeto, listarExecutaveis, encontrarExecutavel,
 importar { escolherShell, codigoAtivar, instrucoesAtivar, ambienteAtivo, comandoShell, abrirShell, ComandoShell } de "./ambiente"
 importar { salvarToken, carregarToken, RetornoAutenticacao, abrirNavegador } de "./autenticacao"
 importar { Terminal, terminalSemCores, removerEstilos } de "./terminal"
+importar { urlUltimoLancamentoPadrao, buscarUltimaVersao, versaoDaTag, validarVersao, compararTextosVersao, executavelInstalado, substituirExecutavel } de "./autoatualizacao"
 
 classe ErroCli herda Excecao {
     construtor(mensagem: texto) {
@@ -153,6 +154,9 @@ funcao opcoesDoComando(comando: texto): texto[] {
     se comando == "publicar-versao" {
         retorna ["pacote:p:s"]
     }
+    se comando == "atualizar-se" {
+        retorna ["versao::s", "verificar::n", "diretorio:d:s"]
+    }
     var nenhuma: texto[] = []
     retorna nenhuma
 }
@@ -242,7 +246,7 @@ funcao analisarArgumentos(comando: texto, argumentos: texto[]): ArgumentosComand
 }
 
 funcao ajudaGeral(): texto {
-    retorna "pacote é o cliente oficial do registro de pacotes Delégua.\n\nPermite instalar, buscar, publicar e gerenciar pacotes para todas as\nrealizações da linguagem: node, llvm e cgd.\n\nUso:\n  pacote <comando> [argumentos] [opções]\n\nComandos:\n  iniciar          Cria um pacoteca.jsonc no diretório atual\n  instalar         Instala pacotes Delégua\n  atualizar        Atualiza as dependências dentro do que o pacoteca.jsonc permite\n  remover          Remove uma dependência do projeto\n  executar         Executa um comando de um pacote instalado\n  ambiente         Põe os comandos dos pacotes instalados no PATH do shell\n  buscar           Busca pacotes no registro\n  info             Exibe informações detalhadas de um pacote\n  autenticar       Autentica com o GitHub para operações de publicação\n  publicar         Registra um repositório GitHub como pacote Delégua\n  sincronizar      Re-busca o pacoteca.jsonc e atualiza os metadados no registro\n  publicar-versao  Publica uma versão do pacote a partir de uma tag do repositório\n\nOpções:\n  -v, --version    Exibe a versão do pacote\n\nUse \"pacote <comando> --help\" para mais informações sobre um comando."
+    retorna "pacote é o cliente oficial do registro de pacotes Delégua.\n\nPermite instalar, buscar, publicar e gerenciar pacotes para todas as\nrealizações da linguagem: node, llvm e cgd.\n\nUso:\n  pacote <comando> [argumentos] [opções]\n\nComandos:\n  iniciar          Cria um pacoteca.jsonc no diretório atual\n  instalar         Instala pacotes Delégua\n  atualizar        Atualiza as dependências dentro do que o pacoteca.jsonc permite\n  remover          Remove uma dependência do projeto\n  executar         Executa um comando de um pacote instalado\n  ambiente         Põe os comandos dos pacotes instalados no PATH do shell\n  buscar           Busca pacotes no registro\n  info             Exibe informações detalhadas de um pacote\n  autenticar       Autentica com o GitHub para operações de publicação\n  publicar         Registra um repositório GitHub como pacote Delégua\n  sincronizar      Re-busca o pacoteca.jsonc e atualiza os metadados no registro\n  publicar-versao  Publica uma versão do pacote a partir de uma tag do repositório\n  atualizar-se     Atualiza o próprio pacote para a versão mais recente\n\nOpções:\n  -v, --version    Exibe a versão do pacote\n\nUse \"pacote <comando> --help\" para mais informações sobre um comando."
 }
 
 funcao ajudaComando(comando: texto): texto {
@@ -276,6 +280,9 @@ funcao ajudaComando(comando: texto): texto {
     se comando == "publicar" {
         retorna "Lê o pacoteca.jsonc do repositório informado e o registra no pacoteca.\n\nO repositório deve conter um arquivo pacoteca.jsonc na raiz.\nVocê precisa ter permissão de escrita (push) no repositório.\n\nUso:\n  pacote publicar <url-repositorio>\n\nExemplo:\n  pacote publicar https://github.com/minha-org/meu-pacote"
     }
+    se comando == "atualizar-se" {
+        retorna "Atualiza o próprio pacote para a versão mais recente publicada no GitHub, ou para a\nversão informada com --versao.\n\nO executável substituído é o primeiro pacote do PATH, ou o de --diretorio. O download e\na verificação do SHA-256 ficam com o script de instalação da versão (instalar.ps1 no\nWindows, instalar.sh nos demais sistemas), que precisa do PowerShell ou de curl/wget.\n\nUso:\n  pacote atualizar-se [opções]\n\nOpções:\n      --versao <versao>      instala esta versão (também uma anterior à atual)\n      --verificar            só informa se há uma versão mais recente\n  -d, --diretorio <caminho>  diretório da instalação (padrão: o do pacote no PATH)\n\nExemplos:\n  pacote atualizar-se\n  pacote atualizar-se --verificar\n  pacote atualizar-se --versao 0.2.1"
+    }
     se comando == "sincronizar" {
         retorna "Re-busca o pacoteca.jsonc e atualiza os metadados no registro.\n\nUso:\n  pacote sincronizar <nome>"
     }
@@ -283,7 +290,7 @@ funcao ajudaComando(comando: texto): texto {
 }
 
 funcao ehComando(nome: texto): lógico {
-    var comandos: texto[] = ["iniciar", "instalar", "atualizar", "remover", "executar", "ambiente", "buscar", "info", "autenticar", "publicar", "sincronizar", "publicar-versao"]
+    var comandos: texto[] = ["iniciar", "instalar", "atualizar", "remover", "executar", "ambiente", "buscar", "info", "autenticar", "publicar", "sincronizar", "publicar-versao", "atualizar-se"]
     para cada comando em comandos {
         se comando == nome {
             retorna verdadeiro
@@ -322,6 +329,8 @@ classe Cli {
     codigoExecutado: inteiro
     // A saída padrão é um terminal (e não um canal ou arquivo).
     saidaInterativa: lógico
+    // API do GitHub com o lançamento mais recente do pacote (atualizar-se).
+    urlLancamentos: texto
 
     // Toda a saída padrão e de erro; `imprimir` também a escreve no terminal.
     textoSaida: texto
@@ -338,6 +347,7 @@ classe Cli {
         isto.limiteAutenticacaoMs = 120000
         isto.codigoExecutado = 0
         isto.saidaInterativa = falso
+        isto.urlLancamentos = urlUltimoLancamentoPadrao()
         isto.textoSaida = ""
         isto.textoErros = ""
         isto.imprimir = verdadeiro
@@ -479,6 +489,11 @@ classe Cli {
             isto.exigirPosicionais(argumentos, 1, 1)
             var nomeSincronizar: texto = argumentos.posicionais[0]
             isto.sincronizar(nomeSincronizar)
+            retorna
+        }
+        se comando == "atualizar-se" {
+            isto.exigirPosicionais(argumentos, 0, 0)
+            isto.atualizarSe(argumentos)
             retorna
         }
         isto.exigirPosicionais(argumentos, 1, 1)
@@ -815,5 +830,44 @@ classe Cli {
             isto.saida("")
             isto.saida(isto.terminal.amarelo("A análise de segurança está em andamento.") + " Acompanhe com: " + isto.terminal.ciano("pacote info " + nome))
         }
+    }
+
+    // Troca o executável do pacote pela versão mais recente (ou pela de --versao).
+    atualizarSe(argumentos: ArgumentosComando) {
+        var processo = importar("processo")
+        var t = isto.terminal
+        var atual = versaoPrograma()
+        var pedida = versaoDaTag(argumentos.valor("versao"))
+        var alvo = pedida
+        se alvo == "" {
+            isto.saida(t.ciano("Consultando a versão mais recente..."))
+            alvo = buscarUltimaVersao(isto.urlLancamentos)
+        } senao {
+            validarVersao(alvo)
+        }
+        var comparacao: inteiro = compararTextosVersao(alvo, atual)
+
+        se argumentos.tem("verificar") {
+            se comparacao > 0 {
+                isto.saida("Nova versão disponível: " + t.verde(alvo) + t.tenue(" (atual: " + atual + ")") + ". Atualize com: " + t.ciano("pacote atualizar-se"))
+            } senao {
+                isto.saida(t.sucesso("O pacote está na versão mais recente (" + atual + ")."))
+            }
+            retorna
+        }
+        // Sem --versao, nunca volta para uma versão anterior.
+        se comparacao == 0 ou (pedida == "" e comparacao < 0) {
+            isto.saida(t.sucesso("O pacote já está na versão " + atual + "."))
+            retorna
+        }
+
+        var windows: lógico = processo.sistemaOperacional() == "windows"
+        var executavel: texto = executavelInstalado(argumentos.valor("diretorio"), windows)
+        isto.saida(t.ciano("Atualizando ") + executavel + t.ciano(" de ") + atual + t.ciano(" para ") + t.verde(alvo) + t.ciano("..."))
+        var codigo: inteiro = substituirExecutavel(executavel, alvo, windows)
+        se codigo != 0 {
+            falhar ErroCli("a instalação da versão " + alvo + " falhou (código " + texto(codigo) + "); o executável anterior foi mantido")
+        }
+        isto.saida(t.sucesso("pacote atualizado para a versão " + alvo + "."))
     }
 }

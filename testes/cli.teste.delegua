@@ -1,6 +1,6 @@
 // Porte de interno/comandos/*_test.go do pacote-go, mais testes dos demais comandos e da
 // análise de opções. A linha de comando roda no mesmo processo (Cli.executar), contra a
-// pacoteca-api falsa de testes/servidor-registro.js, com um diretório pessoal temporário.
+// pacoteca-api falsa de testes/utilitarios/pacoteca-api-falsa.js, com um diretório pessoal temporário.
 importar { Verificador } de "./verificador"
 importar { Cli, versaoPrograma, ehTagValida, larguraTexto, preencher, analisarArgumentos } de "../fontes/cli"
 importar { lerTrava, PacoteTravado } de "../fontes/trava"

@@ -1,5 +1,5 @@
 // pacoteca-api falsa para os testes do cliente do registro (testes/registro.teste.delegua).
-// Uso: node testes/servidor-registro.js <arquivo-da-porta>
+// Uso: node testes/utilitarios/pacoteca-api-falsa.js <arquivo-da-porta>
 // Escuta numa porta livre de 127.0.0.1 e grava a porta no arquivo indicado.
 //
 // Rotas, como na pacoteca-api: GET /pacotes[?realizacao=], GET /pacotes/{nome},
@@ -45,6 +45,12 @@ const servidor = http.createServer((req, res) => {
     req.on('end', () => {
         const url = new URL(req.url, 'http://local');
         if (url.pathname === '/ultima') return responder(res, 200, ultima);
+        // Imitação da API de lançamentos do GitHub (pacote atualizar-se).
+        if (url.pathname.startsWith('/__lancamentos/')) {
+            const tag = url.pathname.slice('/__lancamentos/'.length);
+            if (tag === 'sem-user-agent' || !req.headers['user-agent']) return responder(res, 403, { message: 'sem User-Agent' });
+            return responder(res, 200, { tag_name: decodeURIComponent(tag) });
+        }
         if (req.method === 'POST' && url.pathname === '/__teste/reiniciar') {
             reiniciar();
             ultima = null;

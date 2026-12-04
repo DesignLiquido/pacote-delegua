@@ -1,5 +1,5 @@
 // Testes de fontes/registro.delegua (o pacote-go não tem testes para interno/registro),
-// contra a pacoteca-api falsa de testes/servidor-registro.js. O testes/executar.sh inicia o
+// contra a pacoteca-api falsa de testes/utilitarios/pacoteca-api-falsa.js. O testes/executar.sh inicia o
 // servidor e informa a porta em PORTA_REGISTRO.
 importar { Verificador } de "./verificador"
 importar { BuscadorOrigens } de "../fontes/origem"

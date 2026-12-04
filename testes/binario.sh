@@ -11,7 +11,7 @@ versao="${2:-}"
 
 base="$(mktemp -d)"
 arquivo_porta="$base/porta"
-node "$raiz/servidor-registro.js" "$arquivo_porta" &
+node "$raiz/utilitarios/pacoteca-api-falsa.js" "$arquivo_porta" &
 pid_servidor=$!
 trap 'kill "$pid_servidor" 2>/dev/null || true; cd /; rm -rf "$base" || true' EXIT
 
