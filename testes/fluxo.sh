@@ -76,8 +76,22 @@ rm -rf pacotes
 "$pacote" instalar
 cmp pacoteca.trava "$base/trava-antes" || falhar "a segunda instalação mudou o pacoteca.trava"
 
-echo "== liquido novo"
-"$pacote" executar liquido novo . --arquetipo mvc
+echo "== liquido novo, no ambiente ativado"
+# Os atalhos chamam `pacote`, que precisa estar no PATH.
+mkdir "$base/bin"
+printf '#!/usr/bin/env sh\nexec "%s" "$@"\n' "$pacote" > "$base/bin/pacote"
+chmod +x "$base/bin/pacote"
+(
+    PATH="$base/bin:$PATH"
+    . pacotes/.bin/ativar
+    [ -n "${PACOTE_AMBIENTE:-}" ] || falhar "ativar não definiu PACOTE_AMBIENTE"
+    command -v liquido >/dev/null || falhar "liquido não está no PATH do ambiente"
+    liquido novo . --arquetipo mvc
+    desativar
+    if command -v liquido >/dev/null 2>&1; then
+        falhar "liquido continua no PATH depois de desativar"
+    fi
+)
 for arquivo in configuracao.delprops rotas/inicial.delegua visoes/inicial.lmht estilos/principal.foles; do
     [ -f "$arquivo" ] || falhar "$arquivo não foi criado"
 done

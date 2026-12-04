@@ -23,4 +23,5 @@ para (var i = 0; i < total; i = i + 1) {
 
 var cli = Cli(url, "", arquivos.diretorioPessoal())
 cli.terminal = detectarTerminal()
+cli.saidaInterativa = processo.ehTerminal(1)
 processo.sair(cli.executar(lista))

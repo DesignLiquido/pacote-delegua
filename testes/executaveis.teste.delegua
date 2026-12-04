@@ -69,7 +69,7 @@ para cada programa em invalidos {
 }
 
 // Instalação: os atalhos são gravados, e o comando roda.
-pacoteTeste("libs/ferramenta", "ferramenta", "\"ferramenta\": \"prog.delegua\", \"outro\": \"prog.delegua\", \"fora\": \"../x.delegua\", \"a b\": \"prog.delegua\"")
+pacoteTeste("libs/ferramenta", "ferramenta", "\"ferramenta\": \"prog.delegua\", \"outro\": \"prog.delegua\", \"fora\": \"../x.delegua\", \"a b\": \"prog.delegua\", \"ativar\": \"prog.delegua\"")
 escreverTeste("app/pacoteca.jsonc", "{\"nome\": \"app\", \"dependencias\": {\"ferramenta\": \"local://../libs/ferramenta\"}}")
 var cli = novaCli("app")
 v.verificar(cli.executar(["instalar"]) == 0, "instalar: " + cli.textoErros)
@@ -77,6 +77,39 @@ v.contem(lerTeste("app/pacotes/.bin/ferramenta"), "pacote executar --diretorio",
 v.contem(lerTeste("app/pacotes/.bin/ferramenta.cmd"), "ferramenta -- %*", "atalho para o cmd.exe")
 v.verificar(nao arquivos.existe(caminhoTeste("app/pacotes/.bin/fora")), "programa fora do pacote não vira atalho")
 v.verificar(nao arquivos.existe(caminhoTeste("app/pacotes/.bin/a b")), "nome de comando inválido não vira atalho")
+
+// Scripts de ativação do ambiente.
+v.contem(lerTeste("app/pacotes/.bin/ativar"), "desativar()", "ativar para o sh")
+v.contem(lerTeste("app/pacotes/.bin/ativar"), "(app) ", "prompt com o nome do projeto")
+v.verificar(nao lerTeste("app/pacotes/.bin/ativar").inclui("pacote executar --diretorio"), "comando 'ativar' de pacote não substitui o script")
+v.contem(lerTeste("app/pacotes/.bin/ativar.ps1"), "function global:desativar", "ativar para o PowerShell")
+v.contem(lerTeste("app/pacotes/.bin/ativar.bat"), "_PACOTE_PATH_ANTIGO", "ativar para o cmd.exe")
+v.contem(lerTeste("app/pacotes/.bin/desativar.bat"), "PACOTE_AMBIENTE=", "desativar para o cmd.exe")
+v.verificar(nao arquivos.existe(caminhoTeste("app/pacotes/.bin/ativar.cmd")), "comando reservado não vira atalho")
+
+// O ambiente ativado põe os atalhos no PATH, e desativar o desfaz.
+var bin: texto = caminhoTeste("app/pacotes/.bin")
+var roteiroSh = "cd \"$1\" && . ./ativar && echo \"ativo:$PACOTE_AMBIENTE\" && command -v ferramenta && . ./ativar && desativar && echo \"depois:$PACOTE_AMBIENTE\" && (command -v ferramenta || echo sem-ferramenta) && (command -v desativar || echo sem-desativar)"
+var saidaSh: texto = processo.executarCapturando("sh", ["-c", roteiroSh, "sh", bin], "")
+v.contem(saidaSh, "ativo:", "sh: ambiente ativo")
+v.contem(saidaSh, "app", "sh: PACOTE_AMBIENTE")
+v.contem(saidaSh, "/pacotes/.bin/ferramenta", "sh: atalho no PATH")
+v.contem(saidaSh, "depois:\n", "sh: PACOTE_AMBIENTE desfeito")
+v.contem(saidaSh, "sem-ferramenta", "sh: PATH restaurado, mesmo depois de ativar duas vezes")
+v.contem(saidaSh, "sem-desativar", "sh: desativar removido")
+se processo.sistemaOperacional() == "windows" {
+    var ps1: texto = arquivos.juntarCaminhos(bin, "ativar.ps1")
+    var roteiroPs = "& { . '" + ps1 + "'; . '" + ps1 + "'; 'ativo:' + $env:PACOTE_AMBIENTE; (Get-Command ferramenta).Source; desativar; 'depois:' + $env:PACOTE_AMBIENTE; if (-not (Get-Command ferramenta -ErrorAction SilentlyContinue)) { 'sem-ferramenta' } }"
+    var saidaPs: texto = processo.executarCapturando("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", roteiroPs], "")
+    v.contem(saidaPs, "ativo:", "PowerShell: ambiente ativo")
+    v.contem(saidaPs, "ferramenta.cmd", "PowerShell: atalho no PATH")
+    v.contem(saidaPs, "sem-ferramenta", "PowerShell: PATH restaurado")
+    // Num arquivo: as aspas dos argumentos não chegam intactas ao cmd.exe.
+    escreverTeste("roteiro.bat", "@echo off\r\ncall \"" + arquivos.juntarCaminhos(bin, "ativar.bat") + "\"\r\nwhere ferramenta\r\ncall desativar\r\nwhere ferramenta 2>nul || echo sem-ferramenta\r\n")
+    var saidaCmd: texto = processo.executarCapturando("cmd", ["/d", "/c", caminhoTeste("roteiro.bat")], "")
+    v.contem(saidaCmd, "ferramenta.cmd", "cmd.exe: atalho no PATH")
+    v.contem(saidaCmd, "sem-ferramenta", "cmd.exe: PATH restaurado")
+}
 
 processo.definirVariavelAmbiente("PACOTE_INTERPRETADOR", "node")
 v.verificar(cli.executar(["executar", "ferramenta", "um", "--help", "-x", "--a=b c", "--", "fim"]) == 0, "executar: " + cli.textoErros)
@@ -114,6 +147,7 @@ v.verificar(cliAtalhos.executar(["instalar"]) == 0, "reinstalar: " + cliAtalhos.
 v.verificar(nao arquivos.existe(caminhoTeste("app/pacotes/.bin/ferramenta")) e nao arquivos.existe(caminhoTeste("app/pacotes/.bin/ferramenta.cmd")), "atalho antigo apagado")
 v.verificar(arquivos.existe(caminhoTeste("app/pacotes/.bin/outro")), "atalho atual mantido")
 v.verificar(arquivos.existe(caminhoTeste("app/pacotes/.bin/meu")), "arquivo do usuário mantido")
+v.verificar(arquivos.existe(caminhoTeste("app/pacotes/.bin/ativar")) e arquivos.existe(caminhoTeste("app/pacotes/.bin/desativar.bat")), "scripts de ativação mantidos")
 
 // O mesmo comando em dois pacotes.
 pacoteTeste("dois/pacotes/node/a", "a", "\"c\": \"prog.delegua\", \"a\": \"prog.delegua\"")
