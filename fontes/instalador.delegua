@@ -512,9 +512,7 @@ classe Instalador {
         retorna resultado
     }
 
-    // Instala os pacotes resolvidos, com a barra de progresso. (O tipo de `feitos` é
-    // necessário até o delegua-llvm 11.1.0: sem ele, `feitos` é `número`, e o método
-    // progresso(), que espera `inteiro`, recebe sempre 0.)
+    // Instala os pacotes resolvidos, com a barra de progresso.
     instalarTodos(resultado: Resultado, alvoDireto: texto) {
         var nomes: texto[] = resultado.nomes()
         var total: inteiro = nomes.tamanho()
