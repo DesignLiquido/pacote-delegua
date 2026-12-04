@@ -15,7 +15,7 @@ O script baixa o executável correspondente à arquitetura (`amd64` ou `arm64`) 
 Para passar opções ao instalador (como diretório personalizado `-d` ou versão específica `-v`):
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/DesignLiquido/pacote-delegua/principal/instalar.ps1))) -d "C:\caminho\bin" -v "0.2.0"
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/DesignLiquido/pacote-delegua/principal/instalar.ps1))) -d "C:\caminho\bin" -v "0.2.1"
 ```
 
 ### Linux e macOS (sh / bash)
@@ -29,7 +29,7 @@ O script baixa o executável correspondente ao sistema e à arquitetura (`linux-
 Para passar opções ao instalador (`-d`/`--dir`, `-v`/`--version`, `--no-path`):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/DesignLiquido/pacote-delegua/principal/instalar.sh | sh -s -- -d "$HOME/.local/bin" -v "0.2.0"
+curl -fsSL https://raw.githubusercontent.com/DesignLiquido/pacote-delegua/principal/instalar.sh | sh -s -- -d "$HOME/.local/bin" -v "0.2.1"
 ```
 
 ## Módulos

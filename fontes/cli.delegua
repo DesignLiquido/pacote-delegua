@@ -24,7 +24,7 @@ classe ErroCli herda Excecao {
 
 // Versão deste programa.
 funcao versaoPrograma(): texto {
-    retorna "0.2.0"
+    retorna "0.2.1"
 }
 
 funcao urlApiPadrao(): texto {
