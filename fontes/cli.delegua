@@ -1,5 +1,5 @@
-// Comandos da linha de comando: iniciar, instalar, atualizar, remover, executar, buscar, info, autenticar, publicar, sincronizar e
-// publicar-versao.
+// Comandos da linha de comando: iniciar, instalar, atualizar, remover, executar, ambiente, buscar, info, autenticar, publicar,
+// sincronizar e publicar-versao.
 //
 // Porte de interno/comandos do pacote-go, que usa a biblioteca cobra. Aqui as opções são
 // analisadas por Cli.executar(), que recebe os argumentos e devolve o código de saída. A
@@ -12,7 +12,8 @@ importar { novoManifesto, gravarManifesto, ehNomeManifestoValido, nomeProjetoPad
 importar { ClienteRegistro, ErroRegistro } de "./registro"
 importar { FonteRegistro } de "./resolvedor"
 importar { Instalador, OpcoesInstalacao } de "./instalador"
-importar { Executavel, encontrarProjeto, listarExecutaveis, encontrarExecutavel, executarComandoInstalado, interpretadorPadrao } de "./executaveis"
+importar { Executavel, encontrarProjeto, listarExecutaveis, encontrarExecutavel, executarComandoInstalado, interpretadorPadrao, gravarAtalhos } de "./executaveis"
+importar { escolherShell, codigoAtivar, instrucoesAtivar, ambienteAtivo, comandoShell, abrirShell, ComandoShell } de "./ambiente"
 importar { salvarToken, carregarToken, RetornoAutenticacao, abrirNavegador } de "./autenticacao"
 importar { Terminal, terminalSemCores, removerEstilos } de "./terminal"
 
@@ -140,6 +141,9 @@ funcao opcoesDoComando(comando: texto): texto[] {
     se comando == "executar" {
         retorna ["diretorio:d:s"]
     }
+    se comando == "ambiente" {
+        retorna ["diretorio:d:s", "shell:s:s"]
+    }
     se comando == "buscar" {
         retorna ["realizacao:r:s"]
     }
@@ -238,7 +242,7 @@ funcao analisarArgumentos(comando: texto, argumentos: texto[]): ArgumentosComand
 }
 
 funcao ajudaGeral(): texto {
-    retorna "pacote é o cliente oficial do registro de pacotes Delégua.\n\nPermite instalar, buscar, publicar e gerenciar pacotes para todas as\nrealizações da linguagem: node, llvm e cgd.\n\nUso:\n  pacote <comando> [argumentos] [opções]\n\nComandos:\n  iniciar          Cria um pacoteca.jsonc no diretório atual\n  instalar         Instala pacotes Delégua\n  atualizar        Atualiza as dependências dentro do que o pacoteca.jsonc permite\n  remover          Remove uma dependência do projeto\n  executar         Executa um comando de um pacote instalado\n  buscar           Busca pacotes no registro\n  info             Exibe informações detalhadas de um pacote\n  autenticar       Autentica com o GitHub para operações de publicação\n  publicar         Registra um repositório GitHub como pacote Delégua\n  sincronizar      Re-busca o pacoteca.jsonc e atualiza os metadados no registro\n  publicar-versao  Publica uma versão do pacote a partir de uma tag do repositório\n\nOpções:\n  -v, --version    Exibe a versão do pacote\n\nUse \"pacote <comando> --help\" para mais informações sobre um comando."
+    retorna "pacote é o cliente oficial do registro de pacotes Delégua.\n\nPermite instalar, buscar, publicar e gerenciar pacotes para todas as\nrealizações da linguagem: node, llvm e cgd.\n\nUso:\n  pacote <comando> [argumentos] [opções]\n\nComandos:\n  iniciar          Cria um pacoteca.jsonc no diretório atual\n  instalar         Instala pacotes Delégua\n  atualizar        Atualiza as dependências dentro do que o pacoteca.jsonc permite\n  remover          Remove uma dependência do projeto\n  executar         Executa um comando de um pacote instalado\n  ambiente         Põe os comandos dos pacotes instalados no PATH do shell\n  buscar           Busca pacotes no registro\n  info             Exibe informações detalhadas de um pacote\n  autenticar       Autentica com o GitHub para operações de publicação\n  publicar         Registra um repositório GitHub como pacote Delégua\n  sincronizar      Re-busca o pacoteca.jsonc e atualiza os metadados no registro\n  publicar-versao  Publica uma versão do pacote a partir de uma tag do repositório\n\nOpções:\n  -v, --version    Exibe a versão do pacote\n\nUse \"pacote <comando> --help\" para mais informações sobre um comando."
 }
 
 funcao ajudaComando(comando: texto): texto {
@@ -256,6 +260,9 @@ funcao ajudaComando(comando: texto): texto {
     }
     se comando == "executar" {
         retorna "Executa um comando de um pacote instalado em pacotes/.\n\nSem argumentos, lista os comandos disponíveis. Os argumentos depois do nome do comando\nsão repassados a ele.\n\nO comando roda no diretório atual, com o interpretador da variável PACOTE_INTERPRETADOR;\nsem ela, com o deldel, se estiver no PATH, e senão com o delegua.\n\nUso:\n  pacote executar [opções] [comando] [argumentos]\n\nOpções:\n  -d, --diretorio <caminho>  projeto onde procurar os pacotes (padrão: diretório atual e seus pais)\n\nExemplos:\n  pacote executar\n  pacote executar liquido servir"
+    }
+    se comando == "ambiente" {
+        retorna "Põe os comandos dos pacotes instalados (pacotes/.bin) no PATH do shell.\n\nSem subcomando, mostra o projeto, se o ambiente está ativo, os comandos e como ativá-lo.\n\nSubcomandos:\n  ativar  escreve o código que ativa o ambiente, para o shell avaliar\n  shell   abre um shell novo com o ambiente ativado (exit para sair)\n\nNo shell ativado, desativar desfaz o ambiente. O pacote instalar também grava os scripts\npacotes/.bin/ativar (sh, bash, zsh), ativar.ps1 (PowerShell) e ativar.bat (cmd.exe).\n\nUso:\n  pacote ambiente [ativar|shell] [opções]\n\nOpções:\n  -d, --diretorio <caminho>  projeto (padrão: diretório atual e seus pais)\n  -s, --shell <nome>         sh, bash, zsh, powershell, pwsh ou cmd (padrão: o detectado)\n\nExemplos:\n  eval \"$(pacote ambiente ativar)\"\n  pacote ambiente ativar --shell powershell | Out-String | Invoke-Expression\n  pacote ambiente shell"
     }
     se comando == "buscar" {
         retorna "Lista pacotes disponíveis no registro pacoteca.\n\nSem argumentos, lista todos os pacotes. Com --realizacao, filtra por realização.\n\nUso:\n  pacote buscar [opções]\n\nOpções:\n  -r, --realizacao <nome>  filtrar por realização: node, llvm ou cgd\n\nExemplos:\n  pacote buscar\n  pacote buscar --realizacao node\n  pacote buscar --realizacao llvm"
@@ -276,7 +283,7 @@ funcao ajudaComando(comando: texto): texto {
 }
 
 funcao ehComando(nome: texto): lógico {
-    var comandos: texto[] = ["iniciar", "instalar", "atualizar", "remover", "executar", "buscar", "info", "autenticar", "publicar", "sincronizar", "publicar-versao"]
+    var comandos: texto[] = ["iniciar", "instalar", "atualizar", "remover", "executar", "ambiente", "buscar", "info", "autenticar", "publicar", "sincronizar", "publicar-versao"]
     para cada comando em comandos {
         se comando == nome {
             retorna verdadeiro
@@ -313,6 +320,8 @@ classe Cli {
     limiteAutenticacaoMs: inteiro
     // Código de saída do comando iniciado por `executar`.
     codigoExecutado: inteiro
+    // A saída padrão é um terminal (e não um canal ou arquivo).
+    saidaInterativa: lógico
 
     // Toda a saída padrão e de erro; `imprimir` também a escreve no terminal.
     textoSaida: texto
@@ -328,6 +337,7 @@ classe Cli {
         isto.gitSilencioso = falso
         isto.limiteAutenticacaoMs = 120000
         isto.codigoExecutado = 0
+        isto.saidaInterativa = falso
         isto.textoSaida = ""
         isto.textoErros = ""
         isto.imprimir = verdadeiro
@@ -438,6 +448,11 @@ classe Cli {
             isto.executarInstalado(argumentos)
             retorna
         }
+        se comando == "ambiente" {
+            isto.exigirPosicionais(argumentos, 0, 1)
+            isto.ambiente(argumentos)
+            retorna
+        }
         se comando == "buscar" {
             isto.exigirPosicionais(argumentos, 0, 1)
             isto.buscar(argumentos.valor("realizacao"))
@@ -524,7 +539,8 @@ classe Cli {
         }
     }
 
-    executarInstalado(argumentos: ArgumentosComando) {
+    // Raiz do projeto: a de --diretorio, ou a do diretório do projeto ou um dos pais dele.
+    projetoComPacotes(argumentos: ArgumentosComando): texto {
         var arquivos = importar("arquivos")
         var inicio: texto = argumentos.valor("diretorio")
         se inicio == "" {
@@ -537,6 +553,71 @@ classe Cli {
         se projeto == "" {
             falhar ErroCli("nenhum diretório pacotes/ encontrado; instale os pacotes com \"pacote instalar\"")
         }
+        retorna projeto
+    }
+
+    ambiente(argumentos: ArgumentosComando) {
+        var projeto: texto = isto.projetoComPacotes(argumentos)
+        var shell: texto = escolherShell(argumentos.valor("shell"))
+        var subcomando = ""
+        se argumentos.posicionais.tamanho() > 0 {
+            subcomando = argumentos.posicionais[0]
+        }
+        se subcomando != "" e subcomando != "ativar" e subcomando != "shell" {
+            falhar ErroCli("subcomando desconhecido: \"" + subcomando + "\" (use ativar ou shell)")
+        }
+        // Scripts em dia com o projeto, mesmo que ele tenha mudado de lugar.
+        gravarAtalhos(projeto)
+
+        se subcomando == "ativar" {
+            se isto.saidaInterativa {
+                // No terminal, o código não teria efeito: mostra como usá-lo.
+                isto.saida("Para ativar o ambiente neste shell, use um destes:")
+                var linhasAtivar: texto[] = instrucoesAtivar(shell, projeto)
+                para cada linha em linhasAtivar {
+                    isto.saida("  " + isto.terminal.ciano(linha))
+                }
+                retorna
+            }
+            isto.saida(codigoAtivar(shell, projeto))
+            retorna
+        }
+        se subcomando == "shell" {
+            se ambienteAtivo(projeto) {
+                isto.erro("Aviso: o ambiente deste projeto já está ativo; abrindo outro shell.")
+            }
+            var comando: ComandoShell = comandoShell(shell, projeto)
+            isto.saida(isto.terminal.sucesso("Ambiente de " + isto.terminal.nome(projeto) + " ativo em um novo " + shell + ". Use exit para sair."))
+            isto.codigoExecutado = abrirShell(comando, projeto)
+            retorna
+        }
+
+        isto.saida(isto.terminal.negrito("Projeto: ") + projeto)
+        se ambienteAtivo(projeto) {
+            isto.saida(isto.terminal.negrito("Ambiente: ") + isto.terminal.sucesso("ativo") + " (desativar para sair)")
+        } senao {
+            isto.saida(isto.terminal.negrito("Ambiente: ") + "inativo")
+        }
+        var executaveis: Executavel[] = listarExecutaveis(projeto, interpretadorPadrao())
+        se executaveis.tamanho() == 0 {
+            isto.saida("Nenhum pacote instalado oferece comandos.")
+        } senao {
+            isto.saida(isto.terminal.negrito("Comandos:"))
+            para cada executavel em executaveis {
+                isto.saida("  " + isto.terminal.ciano(preencher(executavel.comando, 20)) + " " + isto.terminal.tenue("(" + executavel.pacote + ")"))
+            }
+        }
+        se nao ambienteAtivo(projeto) {
+            isto.saida(isto.terminal.negrito("Para ativar (" + shell + "):"))
+            var linhas: texto[] = instrucoesAtivar(shell, projeto)
+            para cada linha em linhas {
+                isto.saida("  " + isto.terminal.ciano(linha))
+            }
+        }
+    }
+
+    executarInstalado(argumentos: ArgumentosComando) {
+        var projeto: texto = isto.projetoComPacotes(argumentos)
         var interpretador: texto = interpretadorPadrao()
         var executaveis: Executavel[] = listarExecutaveis(projeto, interpretador)
 

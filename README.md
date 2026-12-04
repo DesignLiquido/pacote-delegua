@@ -37,14 +37,15 @@ curl -fsSL https://raw.githubusercontent.com/DesignLiquido/pacote-delegua/princi
 | Arquivo | Conteúdo |
 | --- | --- |
 | `fontes/pacote.delegua` | Ponto de entrada do programa `pacote` |
-| `fontes/cli.delegua` | Comandos `iniciar`, `instalar`, `atualizar`, `remover`, `executar`, `buscar`, `info`, `autenticar`, `publicar`, `sincronizar` e `publicar-versao`, com análise das opções e textos de ajuda |
+| `fontes/cli.delegua` | Comandos `iniciar`, `instalar`, `atualizar`, `remover`, `executar`, `ambiente`, `buscar`, `info`, `autenticar`, `publicar`, `sincronizar` e `publicar-versao`, com análise das opções e textos de ajuda |
 | `fontes/instalador.delegua` | Resolução e instalação em `pacotes/<realizacao>/<nome>`, `npm install` para pacotes com `pacoteNpm`, e gravação do `pacoteca.trava` |
 | `fontes/resolvedor.delegua` | Resolução de dependências transitivas |
 | `fontes/registro.delegua` | Cliente HTTP da pacoteca-api; o resolvedor pode usá-lo como fonte (`fonteDoRegistro`) |
 | `fontes/git.delegua` | Instalação a partir do repositório git, fixada em um commit, e cópia de diretórios locais |
 | `fontes/origem.delegua` | Dependências com origem: `local://` e `github://` |
 | `fontes/manifesto.delegua` | Criação e edição do `pacoteca.jsonc`, preservando comentários e formatação |
-| `fontes/executaveis.delegua` | Comandos oferecidos pelos pacotes instalados (`"executaveis"`) |
+| `fontes/executaveis.delegua` | Comandos oferecidos pelos pacotes instalados (`"executaveis"`), atalhos e scripts de ativação do ambiente em `pacotes/.bin` |
+| `fontes/ambiente.delegua` | Comando `ambiente`: shell detectado, código de ativação e shell novo com o ambiente |
 | `fontes/autenticacao.delegua` | Token em `~/.delegua/token` e retorno local do login pelo GitHub |
 | `fontes/trava.delegua` | Leitura e gravação do `pacoteca.trava` |
 | `fontes/modelos.delegua` | `pacoteca.jsonc` e respostas da pacoteca-api |
@@ -74,7 +75,39 @@ Um pacote declara comandos no `pacoteca.jsonc`, com o programa Delégua de cada 
 
 Depois de instalado, `pacote executar liquido servir` roda o comando no diretório atual, e `pacote executar` lista os disponíveis. `pacote instalar` também grava atalhos em `pacotes/.bin` (`pacotes/.bin/liquido servir`), que precisam do `pacote` no PATH.
 
-O interpretador é o da variável `PACOTE_INTERPRETADOR`; sem ela, o `deldel`, se estiver no PATH, e senão o `delegua`. Se dois pacotes oferecem o mesmo comando, vale o do pacote com o nome do comando; sem ele, é um erro.
+O interpretador é o da variável `PACOTE_INTERPRETADOR`; sem ela, o `deldel`, se estiver no PATH, e senão o `delegua`. Se dois pacotes oferecem o mesmo comando, vale o do pacote com o nome do comando; sem ele, é um erro. `ativar` e `desativar` são reservados.
+
+### Ambiente
+
+Com o ambiente ativado, os comandos dos pacotes ficam no PATH do shell, sem o `pacote executar`:
+
+```sh
+pacote ambiente shell          # abre um shell novo com o ambiente; exit para sair
+liquido servir
+```
+
+Para ativar no próprio shell, de qualquer diretório do projeto:
+
+```sh
+eval "$(pacote ambiente ativar)"                          # sh, bash, zsh
+pacote ambiente ativar | Out-String | Invoke-Expression    # PowerShell
+liquido servir
+desativar
+```
+
+Ou com os scripts, a partir da raiz do projeto:
+
+```sh
+. pacotes/.bin/ativar          # sh, bash, zsh
+. .\pacotes\.bin\ativar.ps1    # PowerShell
+pacotes\.bin\ativar            # cmd.exe
+```
+
+`pacote ambiente` mostra o projeto, se o ambiente está ativo, os comandos e como ativá-lo. O shell é detectado (no Windows, por palpite: Git Bash, PowerShell ou cmd.exe); `--shell` escolhe entre `sh`, `bash`, `zsh`, `powershell`, `pwsh` e `cmd`. O cmd.exe não avalia o código de outro programa: nele, use o `ativar.bat` ou o `pacote ambiente shell`.
+
+O `pacote instalar` e o `pacote ambiente` gravam os scripts em `pacotes/.bin`. Eles põem `pacotes/.bin` no início do PATH, definem `PACOTE_AMBIENTE` com a raiz do projeto e mostram o nome do projeto no prompt (`PACOTE_SEM_PROMPT=1` evita). Ativar outro projeto desfaz o anterior, e `desativar` restaura o PATH e o prompt. Como os scripts guardam o caminho do projeto, depois de movê-lo rode `pacote ambiente` ou `pacote instalar` de novo.
+
+Se a política de execução do PowerShell bloquear o `ativar.ps1`, use o `pacote ambiente ativar`, que não passa por ela, ou `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. O `pacote ambiente shell` abre o PowerShell com a política `Bypass` só para aquele processo.
 
 ## Origem das dependências
 
