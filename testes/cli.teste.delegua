@@ -1,6 +1,6 @@
 // Porte de interno/comandos/*_test.go do pacote-go, mais testes dos demais comandos e da
 // análise de opções. A linha de comando roda no mesmo processo (Cli.executar), contra a
-// pacoteca-api falsa de testes/servidor-registro.js, com um diretório pessoal temporário.
+// pacoteca-api falsa de testes/utilitarios/pacoteca-api-falsa.js, com um diretório pessoal temporário.
 importar { Verificador } de "./verificador"
 importar { Cli, versaoPrograma, ehTagValida, larguraTexto, preencher, analisarArgumentos } de "../fontes/cli"
 importar { lerTrava, PacoteTravado } de "../fontes/trava"
@@ -270,8 +270,20 @@ var cliSemValor = novaCli(url, "", pessoalSemToken)
 v.verificar(cliSemValor.executar(["buscar", "-r"]) == 1, "opção sem valor falha")
 v.contem(cliSemValor.textoErros, "precisa de um valor", "mensagem de opção sem valor")
 var cliArgumentos = novaCli(url, "", pessoalSemToken)
-v.verificar(cliArgumentos.executar(["info"]) == 1, "info sem nome falha")
-v.contem(cliArgumentos.textoErros, "espera 1 argumento(s), recebeu 0", "mensagem de quantidade de argumentos")
+v.verificar(cliArgumentos.executar(["info", "mat", "fisica"]) == 1, "info com dois nomes falha")
+v.contem(cliArgumentos.textoErros, "espera 1 argumento(s), recebeu 2", "mensagem de quantidade de argumentos")
+
+// Sem o argumento obrigatório: ajuda do comando, código 1.
+var semArgumento: texto[] = ["remover", "info", "publicar", "sincronizar", "publicar-versao"]
+para cada comandoSemArgumento em semArgumento {
+    var cliSemArgumento = novaCli(url, "", pessoalSemToken)
+    v.verificar(cliSemArgumento.executar([comandoSemArgumento]) == 1, comandoSemArgumento + " sem argumento falha")
+    v.contem(cliSemArgumento.textoSaida, "pacote " + comandoSemArgumento + " <", comandoSemArgumento + " sem argumento mostra o uso")
+    v.igual(cliSemArgumento.textoErros, "", comandoSemArgumento + " sem argumento não mostra erro")
+}
+var cliPublicarVersaoAjuda = novaCli(url, "", pessoalSemToken)
+cliPublicarVersaoAjuda.executar(["publicar-versao"])
+v.contem(cliPublicarVersaoAjuda.textoSaida, "pacote publicar-versao <tag> [opções]", "uso do publicar-versao")
 
 // Auxiliares
 v.verificar(larguraTexto("REALIZAÇÕES") == 11, "largura em caracteres")

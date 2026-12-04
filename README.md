@@ -32,12 +32,23 @@ Para passar opções ao instalador (`-d`/`--dir`, `-v`/`--version`, `--no-path`)
 curl -fsSL https://raw.githubusercontent.com/DesignLiquido/pacote-delegua/principal/instalar.sh | sh -s -- -d "$HOME/.local/bin" -v "0.2.1"
 ```
 
+### Atualização
+
+```sh
+pacote atualizar-se              # instala a versão mais recente
+pacote atualizar-se --verificar  # só informa se há uma versão mais recente
+pacote atualizar-se --versao 0.2.1
+```
+
+O comando consulta o lançamento mais recente na API do GitHub e roda o script de instalação da tag dessa versão, que baixa o executável e valida o `SHA-256`. É substituído o primeiro `pacote` do PATH, ou o de `--diretorio`. O executável anterior é renomeado para `pacote.antigo` (`pacote.exe.antigo`) durante a instalação e restaurado se ela falhar. No Windows, onde um programa em execução não pode ser apagado, o `pacote.exe.antigo` é removido no próximo `pacote atualizar-se`.
+
 ## Módulos
 
 | Arquivo | Conteúdo |
 | --- | --- |
 | `fontes/pacote.delegua` | Ponto de entrada do programa `pacote` |
-| `fontes/cli.delegua` | Comandos `iniciar`, `instalar`, `atualizar`, `remover`, `executar`, `ambiente`, `buscar`, `info`, `autenticar`, `publicar`, `sincronizar` e `publicar-versao`, com análise das opções e textos de ajuda |
+| `fontes/cli.delegua` | Comandos `iniciar`, `instalar`, `atualizar`, `remover`, `executar`, `ambiente`, `buscar`, `info`, `autenticar`, `publicar`, `sincronizar`, `publicar-versao` e `atualizar-se`, com análise das opções e textos de ajuda |
+| `fontes/autoatualizacao.delegua` | Comando `atualizar-se`: consulta o lançamento mais recente e troca o executável pelo do script de instalação da versão |
 | `fontes/instalador.delegua` | Resolução e instalação em `pacotes/<realizacao>/<nome>`, `npm install` para pacotes com `pacoteNpm`, e gravação do `pacoteca.trava` |
 | `fontes/resolvedor.delegua` | Resolução de dependências transitivas |
 | `fontes/registro.delegua` | Cliente HTTP da pacoteca-api; o resolvedor pode usá-lo como fonte (`fonteDoRegistro`) |
@@ -153,7 +164,7 @@ testes/fluxo.sh fontes/pacote delegua     # projeto Líquido de ponta a ponta (o
 testes/binario.sh binarios/pacote-linux-amd64
 ```
 
-O primeiro script compila e executa cada `testes/*.teste.delegua`. Ele também inicia uma pacoteca-api falsa (`testes/servidor-registro.js`, que precisa do Node.js) para os testes do cliente do registro. A variável `ILC` escolhe o compilador; o padrão é o comando `delegua-llvm`, instalado pelo pacote npm. Para usar um delegua-llvm local:
+O primeiro script compila e executa cada `testes/*.teste.delegua`. Ele também inicia uma pacoteca-api falsa (`testes/utilitarios/pacoteca-api-falsa.js`, que precisa do Node.js) para os testes do cliente do registro. A variável `ILC` escolhe o compilador; o padrão é o comando `delegua-llvm`, instalado pelo pacote npm. Para usar um delegua-llvm local:
 
 ```sh
 ILC="npx ts-node /caminho/delegua-llvm/fontes/ilc.ts" testes/executar.sh
