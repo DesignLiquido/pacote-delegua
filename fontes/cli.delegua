@@ -326,6 +326,15 @@ funcao formatarRealizacoes(realizacoes: texto[]): texto {
     retorna realizacoes.juntar(",")
 }
 
+funcao lerLinhaTerminal(pergunta: texto): texto {
+    escreva(pergunta)
+    var lido: texto = leia()
+    se lido == nulo {
+        retorna ""
+    }
+    retorna lido.aparar()
+}
+
 classe Cli {
     // URL base da pacoteca-api (variável PACOTECA_URL, ou urlApiPadrao()).
     urlApi: texto
@@ -350,6 +359,8 @@ classe Cli {
     imprimir: lógico
     // Cores e barra de progresso (sem cores por padrão; pacote.delegua usa detectarTerminal()).
     terminal: Terminal
+    // Respostas pré-definidas para prompts interativos (usado em testes).
+    respostasEntrada: texto[]
 
     construtor(urlApi: texto, diretorio: texto, pessoal: texto) {
         isto.urlApi = urlApi
@@ -364,6 +375,35 @@ classe Cli {
         isto.textoErros = ""
         isto.imprimir = verdadeiro
         isto.terminal = terminalSemCores()
+        isto.respostasEntrada = []
+    }
+
+    lerResposta(pergunta: texto): texto {
+        se isto.respostasEntrada.tamanho() > 0 {
+            var resposta: texto = isto.respostasEntrada[0]
+            var restantes: texto[] = []
+            para (var i = 1; i < isto.respostasEntrada.tamanho(); i = i + 1) {
+                restantes.adicionar(isto.respostasEntrada[i])
+            }
+            isto.respostasEntrada = restantes
+            retorna resposta.aparar()
+        }
+        se nao isto.saidaInterativa {
+            retorna ""
+        }
+        var lido: texto = lerLinhaTerminal(pergunta)
+        retorna lido
+    }
+
+    confirmar(pergunta: texto, padraoSim: lógico): lógico {
+        var resposta = isto.lerResposta(pergunta)
+        se resposta == "" {
+            retorna padraoSim
+        }
+        se resposta == "s" ou resposta == "S" ou resposta == "sim" ou resposta == "SIM" {
+            retorna verdadeiro
+        }
+        retorna falso
     }
 
     // `linha` pode ter estilos do terminal; textoSaida guarda o texto sem eles.
@@ -778,6 +818,51 @@ classe Cli {
         isto.saida(isto.terminal.sucesso("Autenticado com sucesso!"))
     }
 
+    tagSugeridaLocal(): texto {
+        tente {
+            var manifesto = isto.lerManifestoLocal()
+            var versao = manifesto.versao.aparar()
+            se versao != "" {
+                se versao.comecaCom("v") {
+                    se ehTagValida(versao) {
+                        retorna versao
+                    }
+                } senao {
+                    var comV = "v" + versao
+                    se ehTagValida(comV) {
+                        retorna comV
+                    }
+                }
+            }
+        } pegue (erro: Excecao) {
+        }
+        retorna "v0.1.0"
+    }
+
+    verificarPrimeiraTag() {
+        var git = ClienteGit()
+        git.silencioso = isto.gitSilencioso
+        var tags: texto[] = git.listarTags(isto.diretorio)
+        para cada tag em tags {
+            se ehTagValida(tag) {
+                retorna
+            }
+        }
+
+        var tagSugerida = isto.tagSugeridaLocal()
+        isto.saida(isto.terminal.amarelo("Nenhuma tag de versão encontrada no repositório."))
+        se nao isto.saidaInterativa e isto.respostasEntrada.tamanho() == 0 {
+            isto.saida("Crie e envie a primeira tag com: " + isto.terminal.ciano("git tag " + tagSugerida + " && git push origin " + tagSugerida))
+            retorna
+        }
+        se isto.confirmar("Deseja criar e enviar a tag '" + tagSugerida + "'? [S/n] ", verdadeiro) {
+            git.criarTag(isto.diretorio, tagSugerida)
+            git.enviarTag(isto.diretorio, tagSugerida)
+            isto.saida(isto.terminal.sucesso("Tag '" + tagSugerida + "' criada e enviada para 'origin'."))
+            isto.saida("Publique a versão com: " + isto.terminal.ciano("pacote publicar-versao " + tagSugerida))
+        }
+    }
+
     publicar(urlRepositorio: texto) {
         var url = urlRepositorio
         se url == "." {
@@ -792,6 +877,9 @@ classe Cli {
         isto.saida(isto.terminal.sucesso("Pacote '" + isto.terminal.nome(pacote.nome) + "' registrado com sucesso!"))
         isto.saida(isto.terminal.tenue("  Realizações: ") + isto.terminal.amarelo(formatarRealizacoes(realizacoes)))
         isto.saida(isto.terminal.tenue("  Repositório: ") + isto.terminal.ciano(pacote.urlRepositorio))
+        se urlRepositorio == "." {
+            isto.verificarPrimeiraTag()
+        }
     }
 
     sincronizar(nome: texto) {

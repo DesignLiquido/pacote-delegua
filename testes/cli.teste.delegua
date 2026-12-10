@@ -259,6 +259,33 @@ gitTeste(["init", "--quiet"], repoSemOrigem)
 var cliRegistrarSemGit = novaCli(url, repoSemOrigem, pessoalNovo)
 v.verificar(cliRegistrarSemGit.executar(["publicar", "."]) == 1, "publicar . sem origin falha")
 v.contem(cliRegistrarSemGit.textoErros, "origin", "publicar . sem origin informa falta do remoto origin")
+
+// publicar . sem tag de versão: cria e envia a primeira tag quando confirmado
+var remotoBare = diretorioTeste("remoto-publicar-tag")
+gitTeste(["init", "--bare", "--quiet"], remotoBare)
+var repoComTag = diretorioTeste("repo-publicar-tag")
+gitTeste(["init", "--quiet"], repoComTag)
+gitTeste(["remote", "add", "origin", remotoBare], repoComTag)
+arquivos.escreverTexto(arquivos.juntarCaminhos(repoComTag, "pacoteca.jsonc"), "{\n  \"nome\": \"novo\",\n  \"versao\": \"0.2.0\"\n}\n")
+gitTeste(["add", "pacoteca.jsonc"], repoComTag)
+gitTeste(["commit", "-m", "inicial"], repoComTag)
+
+var cliRecusaTag = novaCli(url, repoComTag, pessoalNovo)
+cliRecusaTag.respostasEntrada = ["n"]
+v.verificar(cliRecusaTag.executar(["publicar", "."]) == 0, "publicar . recusando tag")
+v.contem(cliRecusaTag.textoSaida, "Nenhuma tag de versão encontrada", "avisa sobre falta de tag")
+v.igual(gitTeste(["tag", "-l"], repoComTag), "", "não cria tag quando recusado")
+
+var cliCriaTag = novaCli(url, repoComTag, pessoalNovo)
+cliCriaTag.respostasEntrada = ["s"]
+v.verificar(cliCriaTag.executar(["publicar", "."]) == 0, "publicar . criando tag")
+v.contem(cliCriaTag.textoSaida, "Tag 'v0.2.0' criada e enviada para 'origin'.", "confirma criação e envio da tag")
+v.contem(gitTeste(["tag", "-l"], repoComTag), "v0.2.0", "tag v0.2.0 criada localmente")
+v.contem(gitTeste(["tag", "-l"], remotoBare), "v0.2.0", "tag v0.2.0 enviada para origin")
+
+var cliJaTemTag = novaCli(url, repoComTag, pessoalNovo)
+v.verificar(cliJaTemTag.executar(["publicar", "."]) == 0, "publicar . com tag existente")
+v.verificar(nao cliJaTemTag.textoSaida.inclui("Nenhuma tag de versão encontrada"), "não pede tag quando já existe")
 var cliSincronizar = novaCli(url, "", pessoalNovo)
 v.verificar(cliSincronizar.executar(["sincronizar", "mat"]) == 0, "sincronizar")
 v.contem(cliSincronizar.textoSaida, "Pacote 'mat' sincronizado.", "saída do sincronizar")

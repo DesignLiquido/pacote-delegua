@@ -202,6 +202,47 @@ classe ClienteGit {
         retorna normalizarUrlOrigem(url)
     }
 
+    // Lista as tags do repositório Git em `diretorio` ("" para o atual).
+    listarTags(diretorio: texto): texto[] {
+        var processo = importar("processo")
+        var saida = isto.capturar(["tag", "-l"], diretorio)
+        se processo.ultimoCodigoSaida() != 0 {
+            falhar ErroGit("erro ao listar as tags do repositório")
+        }
+        var tags: texto[] = []
+        se saida == "" {
+            retorna tags
+        }
+        var linhas: texto[] = saida.dividir("\n")
+        para cada linha em linhas {
+            var limpa = linha.aparar()
+            se limpa != "" {
+                tags.adicionar(limpa)
+            }
+        }
+        retorna tags
+    }
+
+    // Cria a tag `tag` no repositório Git em `diretorio`.
+    criarTag(diretorio: texto, tag: texto) {
+        se isto.executar(["tag", tag], diretorio) != 0 {
+            falhar ErroGit("erro ao criar a tag '" + tag + "'")
+        }
+    }
+
+    // Envia a tag `tag` para o remoto `origin`.
+    enviarTag(diretorio: texto, tag: texto) {
+        var argumentos: texto[] = ["push"]
+        se isto.silencioso {
+            argumentos.adicionar("--quiet")
+        }
+        argumentos.adicionar("origin")
+        argumentos.adicionar(tag)
+        se isto.executar(argumentos, diretorio) != 0 {
+            falhar ErroGit("erro ao enviar a tag '" + tag + "' para 'origin'")
+        }
+    }
+
     clonarRaso(urlRepositorio: texto, destino: texto, tag: texto): lógico {
         var argumentos: texto[] = ["clone", "--depth", "1", "--branch", tag, "--single-branch", "--no-tags"]
         se isto.silencioso {
