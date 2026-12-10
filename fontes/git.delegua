@@ -58,6 +58,48 @@ funcao ehHashCommit(hash: texto): lógico {
     retorna nao todosZero
 }
 
+// Normaliza a URL de um remoto Git (SSH, HTTPS com .git ou credenciais) para HTTPS.
+funcao normalizarUrlOrigem(url: texto): texto {
+    var limpa = url.aparar()
+    enquanto limpa.terminaCom("/") {
+        limpa = limpa.subtexto(0, limpa.tamanho() - 1)
+    }
+    se limpa.terminaCom(".git") {
+        limpa = limpa.subtexto(0, limpa.tamanho() - 4)
+    }
+    enquanto limpa.terminaCom("/") {
+        limpa = limpa.subtexto(0, limpa.tamanho() - 1)
+    }
+    se limpa.comecaCom("git@") {
+        var posDoisPontos: inteiro = limpa.encontrar(":")
+        se posDoisPontos > 4 {
+            var host = limpa.subtexto(4, posDoisPontos)
+            var caminho = limpa.subtexto(posDoisPontos + 1, limpa.tamanho())
+            retorna "https://" + host + "/" + caminho
+        }
+    }
+    se limpa.comecaCom("ssh://") {
+        var resto = limpa.subtexto(6, limpa.tamanho())
+        var posBarra: inteiro = resto.encontrar("/")
+        var posArroba: inteiro = resto.encontrar("@")
+        se posArroba >= 0 e (posBarra < 0 ou posArroba < posBarra) {
+            resto = resto.subtexto(posArroba + 1, resto.tamanho())
+        }
+        retorna "https://" + resto
+    }
+    se limpa.comecaCom("https://") ou limpa.comecaCom("http://") {
+        var posEsquema: inteiro = limpa.encontrar("://") + 3
+        var resto = limpa.subtexto(posEsquema, limpa.tamanho())
+        var posBarra: inteiro = resto.encontrar("/")
+        var posArroba: inteiro = resto.encontrar("@")
+        se posArroba >= 0 e (posBarra < 0 ou posArroba < posBarra) {
+            var esquema = limpa.subtexto(0, posEsquema)
+            retorna esquema + resto.subtexto(posArroba + 1, resto.tamanho())
+        }
+    }
+    retorna limpa
+}
+
 // O delegua-llvm (até a 11.0.0) não executa o `finalmente` quando há um `retorna` dentro do
 // `tente`: aqui, o valor é devolvido depois do bloco.
 classe ClienteGit {
@@ -148,6 +190,16 @@ classe ClienteGit {
         var processo = importar("processo")
         var estado = isto.capturar(["status", "--porcelain"], diretorio)
         retorna processo.ultimoCodigoSaida() == 0 e estado == ""
+    }
+
+    // URL normalizada do remoto `origin` do repositório Git em `diretorio` ("" para o atual).
+    urlOrigem(diretorio: texto): texto {
+        var processo = importar("processo")
+        var url = isto.capturar(["remote", "get-url", "origin"], diretorio)
+        se processo.ultimoCodigoSaida() != 0 ou url == "" {
+            falhar ErroGit("o diretório atual não tem um repositório Git com remoto 'origin'")
+        }
+        retorna normalizarUrlOrigem(url)
     }
 
     clonarRaso(urlRepositorio: texto, destino: texto, tag: texto): lógico {

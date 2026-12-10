@@ -11,6 +11,7 @@ importar { ErroJsonc } de "./jsonc"
 importar { novoManifesto, gravarManifesto, ehNomeManifestoValido, nomeProjetoPadrao } de "./manifesto"
 importar { ClienteRegistro, ErroRegistro } de "./registro"
 importar { FonteRegistro } de "./resolvedor"
+importar { ClienteGit } de "./git"
 importar { Instalador, OpcoesInstalacao } de "./instalador"
 importar { Executavel, encontrarProjeto, listarExecutaveis, encontrarExecutavel, executarComandoInstalado, interpretadorPadrao, gravarAtalhos } de "./executaveis"
 importar { escolherShell, codigoAtivar, instrucoesAtivar, ambienteAtivo, comandoShell, abrirShell, ComandoShell } de "./ambiente"
@@ -278,7 +279,7 @@ funcao ajudaComando(comando: texto): texto {
         retorna "Abre o navegador para autenticação via GitHub OAuth.\n\nApós autenticar, o token é salvo em ~/.delegua/token e usado automaticamente\nnos comandos que exigem autenticação (publicar, sincronizar).\n\nPara fornecer um token diretamente:\n  pacote autenticar --token <jwt>"
     }
     se comando == "publicar" {
-        retorna "Lê o pacoteca.jsonc do repositório informado e o registra no pacoteca.\n\nO repositório deve conter um arquivo pacoteca.jsonc na raiz.\nVocê precisa ter permissão de escrita (push) no repositório.\n\nUso:\n  pacote publicar <url-repositorio>\n\nExemplo:\n  pacote publicar https://github.com/minha-org/meu-pacote"
+        retorna "Lê o pacoteca.jsonc do repositório informado e o registra no pacoteca.\nUse \".\" para usar a URL do remoto 'origin' do repositório Git no diretório atual.\n\nO repositório deve conter um arquivo pacoteca.jsonc na raiz.\nVocê precisa ter permissão de escrita (push) no repositório.\n\nUso:\n  pacote publicar <url-repositorio|.>\n\nExemplos:\n  pacote publicar .\n  pacote publicar https://github.com/minha-org/meu-pacote"
     }
     se comando == "atualizar-se" {
         retorna "Atualiza o próprio pacote para a versão mais recente publicada no GitHub, ou para a\nversão informada com --versao.\n\nO executável substituído é o primeiro pacote do PATH, ou o de --diretorio. O download e\na verificação do SHA-256 ficam com o script de instalação da versão (instalar.ps1 no\nWindows, instalar.sh nos demais sistemas), que precisa do PowerShell ou de curl/wget.\n\nUso:\n  pacote atualizar-se [opções]\n\nOpções:\n      --versao <versao>      instala esta versão (também uma anterior à atual)\n      --verificar            só informa se há uma versão mais recente\n  -d, --diretorio <caminho>  diretório da instalação (padrão: o do pacote no PATH)\n\nExemplos:\n  pacote atualizar-se\n  pacote atualizar-se --verificar\n  pacote atualizar-se --versao 0.2.1"
@@ -778,9 +779,15 @@ classe Cli {
     }
 
     publicar(urlRepositorio: texto) {
+        var url = urlRepositorio
+        se url == "." {
+            var git = ClienteGit()
+            git.silencioso = isto.gitSilencioso
+            url = git.urlOrigem(isto.diretorio)
+        }
         var cliente = isto.clienteRegistro(verdadeiro)
-        isto.saida(isto.terminal.ciano("Publicando ") + urlRepositorio + isto.terminal.ciano("..."))
-        var pacote = cliente.publicarPacote(urlRepositorio)
+        isto.saida(isto.terminal.ciano("Publicando ") + url + isto.terminal.ciano("..."))
+        var pacote = cliente.publicarPacote(url)
         var realizacoes: texto[] = pacote.realizacoes
         isto.saida(isto.terminal.sucesso("Pacote '" + isto.terminal.nome(pacote.nome) + "' registrado com sucesso!"))
         isto.saida(isto.terminal.tenue("  Realizações: ") + isto.terminal.amarelo(formatarRealizacoes(realizacoes)))

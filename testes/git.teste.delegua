@@ -1,7 +1,7 @@
 // Porte de interno/git/repositorio_test.go do pacote-go. O repositório de origem é criado
 // com o programa `git` em um diretório temporário ao lado dos testes.
 importar { Verificador } de "./verificador"
-importar { ClienteGit, ErroGit, ErroAlteracoesLocais, instalado, jaInstalado } de "../fontes/git"
+importar { ClienteGit, ErroGit, ErroAlteracoesLocais, instalado, jaInstalado, normalizarUrlOrigem } de "../fontes/git"
 
 var v = Verificador("git")
 var arquivos = importar("arquivos")
@@ -142,6 +142,30 @@ var invalidos: texto[] = ["", "abc", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
 para cada hash em invalidos {
     v.contem(erroAoClonar(git, "x", arquivos.juntarCaminhos(base, "invalido"), "v1", hash), "hash de commit inválido", "\"" + hash + "\" deveria ser recusado")
 }
+
+// normalizarUrlOrigem e urlOrigem
+v.igual(normalizarUrlOrigem("https://github.com/org/repo.git"), "https://github.com/org/repo", "remove .git de HTTPS")
+v.igual(normalizarUrlOrigem("https://github.com/org/repo/"), "https://github.com/org/repo", "remove barra final")
+v.igual(normalizarUrlOrigem("git@github.com:org/repo.git"), "https://github.com/org/repo", "converte SSH SCP para HTTPS")
+v.igual(normalizarUrlOrigem("ssh://git@github.com/org/repo.git"), "https://github.com/org/repo", "converte ssh:// para HTTPS")
+v.igual(normalizarUrlOrigem("https://usuario@github.com/org/repo.git"), "https://github.com/org/repo", "remove credenciais da URL HTTPS")
+
+var comOrigem = arquivos.juntarCaminhos(base, "com-origem")
+arquivos.criarDiretorio(comOrigem)
+gitTeste(["init", "--quiet"], comOrigem)
+gitTeste(["remote", "add", "origin", "git@github.com:org/pacote-teste.git"], comOrigem)
+v.igual(git.urlOrigem(comOrigem), "https://github.com/org/pacote-teste", "lê e normaliza origin do repositório")
+
+var semOrigem = arquivos.juntarCaminhos(base, "sem-origem")
+arquivos.criarDiretorio(semOrigem)
+gitTeste(["init", "--quiet"], semOrigem)
+var erroSemOrigem = ""
+tente {
+    git.urlOrigem(semOrigem)
+} pegue (erro: ErroGit) {
+    erroSemOrigem = erro.mensagem
+}
+v.contem(erroSemOrigem, "origin", "diretório sem repositório git falha com mensagem sobre origin")
 
 arquivos.remover(base)
 v.finalizar()
