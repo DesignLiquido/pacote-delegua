@@ -5,7 +5,7 @@
 // funções nos testes; aqui (sem despacho dinâmico de métodos) o Instalador tem um modo
 // `simulado`, que registra os clones e as chamadas ao npm em vez de executá-los.
 
-importar { PacotecaJsonc, lerPacotecaJsonc, nomeManifesto } de "./modelos"
+importar { PacotecaJsonc, BinarioVersao, lerPacotecaJsonc, nomeManifesto } de "./modelos"
 importar { ErroJsonc } de "./jsonc"
 importar { gravarAtalhos } de "./executaveis"
 importar { definirDependencia, removerDependencia, gravarManifesto, novoManifesto, ehNomeManifestoValido, nomeProjetoPadrao, ErroManifesto } de "./manifesto"
@@ -615,6 +615,63 @@ classe Instalador {
             isto.saida("  " + isto.terminal.marca("=", "2") + isto.terminal.pacote(resolvido.nome, pacote.versao) + isto.terminal.tenue(" (" + realizacao + ") já instalado"))
         } senao {
             isto.saida("  " + isto.terminal.marca("+", "1;32") + isto.terminal.pacote(resolvido.nome, pacote.versao) + isto.terminal.tenue(" (" + realizacao + ") → ") + relativo)
+        }
+
+        se realizacao == "llvm" e nao ehPacoteLocal(pacote) e resolvido.binarios.tamanho() > 0 {
+            isto.instalarBinarios(resolvido, realizacao)
+        }
+    }
+
+    // Identifica o alvo atual no formato <sistema>-<arquitetura> (ex.: windows-amd64).
+    alvoAtual(): texto {
+        var processo = importar("processo")
+        var so: texto = processo.sistemaOperacional()
+        var arq: texto = processo.arquitetura()
+        se so == "win32" {
+            so = "windows"
+        }
+        se arq == "x64" {
+            arq = "amd64"
+        }
+        retorna so + "-" + arq
+    }
+
+    // Baixa os binários pré-compilados (executáveis e bibliotecas dinâmicas) da versão para o alvo atual.
+    instalarBinarios(resolvido: Resolvido, realizacao: texto) {
+        var arquivos = importar("arquivos")
+        var processo = importar("processo")
+        var alvo = isto.alvoAtual()
+        para cada binario em resolvido.binarios {
+            se binario.alvo != alvo ou binario.urlDownload == "" ou binario.nomeArquivo == "" {
+                continua
+            }
+            var nomeLimpo: texto = arquivos.nomeBase(binario.nomeArquivo)
+            se nomeLimpo != binario.nomeArquivo ou nomeLimpo == "" ou nomeLimpo == "." ou nomeLimpo == ".." {
+                continua
+            }
+            var relativo = ""
+            se binario.categoria == "executavel" {
+                var nomeComando = nomeLimpo.substituir("-" + alvo, "")
+                relativo = arquivos.juntarCaminhos(arquivos.juntarCaminhos(diretorioPacotes(), ".bin"), nomeComando)
+            } senao {
+                var dirLib = arquivos.juntarCaminhos(arquivos.juntarCaminhos(isto.caminhoPacote(realizacao, resolvido.nome), "lib"), alvo)
+                relativo = arquivos.juntarCaminhos(dirLib, nomeLimpo)
+            }
+            var destino = isto.caminho(relativo)
+            se isto.simulado {
+                isto.clones.adicionar("binario " + resolvido.nome + " " + binario.categoria + " " + relativo)
+                continua
+            }
+            arquivos.criarDiretorio(arquivos.diretorioPai(destino))
+            var codigo: inteiro = processo.executar("curl", ["-fsSL", "-o", destino, binario.urlDownload])
+            se codigo != 0 {
+                isto.saida("  " + isto.terminal.marca("!", "1;33") + " falha ao baixar binário " + nomeLimpo + " de " + binario.urlDownload)
+                continua
+            }
+            se binario.categoria == "executavel" e processo.sistemaOperacional() != "windows" e processo.sistemaOperacional() != "win32" {
+                arquivos.definirPermissoes(destino, 493)
+            }
+            isto.saida("  " + isto.terminal.marca("+", "1;32") + isto.terminal.pacote(resolvido.nome, resolvido.pacote.versao) + isto.terminal.tenue(" (" + binario.categoria + " " + alvo + ") → ") + relativo)
         }
     }
 

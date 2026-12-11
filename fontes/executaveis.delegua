@@ -462,6 +462,16 @@ funcao gravarAtalhos(projeto: texto) {
     gravarScriptsAmbiente(projeto, diretorio)
     para cada executavel em executaveis {
         var caminho: texto = arquivos.juntarCaminhos(diretorio, executavel.comando)
+        // Se já existe um executável nativo baixado em pacotes/.bin, não sobrescreve com atalho.
+        se arquivos.existe(caminho + ".exe") {
+            continua
+        }
+        se arquivos.existe(caminho) {
+            var existente: texto = arquivos.lerTexto(caminho)
+            se existente == nulo ou nao existente.inclui("pacote executar --diretorio") {
+                continua
+            }
+        }
         var conteudoSh = "#!/usr/bin/env sh\nexec pacote executar --diretorio \"$(cd \"$(dirname \"$0\")/../..\" && pwd)\" " + executavel.comando + " -- \"$@\"\n"
         var conteudoCmd = "@pacote executar --diretorio \"%~dp0..\\..\" " + executavel.comando + " -- %*\r\n"
         arquivos.escreverTexto(caminho, conteudoSh)

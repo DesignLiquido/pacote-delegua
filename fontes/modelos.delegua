@@ -43,6 +43,38 @@ classe Simbolo {
     }
 }
 
+// Configuração de compilação declarada em "compilacao" no pacoteca.jsonc.
+classe CompilacaoPacote {
+    bibliotecaDinamica: lógico
+    pontoEntradaBiblioteca: texto
+    executaveis: dicionário
+    alvos: texto[]
+
+    construtor() {
+        isto.bibliotecaDinamica = falso
+        isto.pontoEntradaBiblioteca = ""
+        isto.executaveis = {}
+        isto.alvos = []
+    }
+}
+
+// Artefato pré-compilado (executável ou biblioteca dinâmica) de uma versão.
+classe BinarioVersao {
+    alvo: texto
+    categoria: texto
+    nomeArquivo: texto
+    urlDownload: texto
+    sha256: texto
+
+    construtor(alvo: texto, categoria: texto, nomeArquivo: texto, urlDownload: texto, sha256: texto) {
+        isto.alvo = alvo
+        isto.categoria = categoria
+        isto.nomeArquivo = nomeArquivo
+        isto.urlDownload = urlDownload
+        isto.sha256 = sha256
+    }
+}
+
 // O arquivo pacoteca.jsonc na raiz de um repositório de pacote Delégua.
 classe PacotecaJsonc {
     nome: texto
@@ -56,6 +88,7 @@ classe PacotecaJsonc {
     executaveis: dicionário
     pontoDeEntrada: texto
     pacoteNpm: texto
+    compilacao: CompilacaoPacote
 
     construtor() {
         isto.nome = ""
@@ -67,6 +100,7 @@ classe PacotecaJsonc {
         isto.executaveis = {}
         isto.pontoDeEntrada = ""
         isto.pacoteNpm = ""
+        isto.compilacao = CompilacaoPacote()
     }
 }
 
@@ -123,6 +157,7 @@ classe VersaoRegistro {
     pontoDeEntrada: texto
     // nome do pacote → restrição de versão
     dependencias: dicionário
+    binarios: BinarioVersao[]
     nivelVerificacao: texto
 
     construtor(versao: texto) {
@@ -135,6 +170,7 @@ classe VersaoRegistro {
         isto.pacoteNpm = ""
         isto.pontoDeEntrada = ""
         isto.dependencias = {}
+        isto.binarios = []
         isto.nivelVerificacao = ""
     }
 
@@ -197,6 +233,16 @@ funcao lerPacotecaJsonc(conteudo: texto): PacotecaJsonc {
     lerDicionarioTexto(objeto, "executaveis", pacoteca.executaveis)
     pacoteca.pontoDeEntrada = campoTexto(objeto, "pontoDeEntrada")
     pacoteca.pacoteNpm = campoTexto(objeto, "pacoteNpm")
+    var json = importar("json")
+    se json.contemCampo(objeto, "compilacao") {
+        var comp = json.obterCampo(objeto, "compilacao")
+        se json.tipo(comp) == "objeto" {
+            pacoteca.compilacao.bibliotecaDinamica = campoLogico(comp, "bibliotecaDinamica")
+            pacoteca.compilacao.pontoEntradaBiblioteca = campoTexto(comp, "pontoEntradaBiblioteca")
+            lerDicionarioTexto(comp, "executaveis", pacoteca.compilacao.executaveis)
+            lerListaTexto(comp, "alvos", pacoteca.compilacao.alvos)
+        }
+    }
     retorna pacoteca
 }
 
@@ -226,6 +272,25 @@ funcao versaoRegistroDeJson(objeto: texto): VersaoRegistro {
     versao.pacoteNpm = campoTexto(objeto, "pacoteNpm")
     versao.pontoDeEntrada = campoTexto(objeto, "pontoDeEntrada")
     lerDicionarioTexto(objeto, "dependencias", versao.dependencias)
+    var json = importar("json")
+    se json.contemCampo(objeto, "binarios") {
+        var lista = json.obterCampo(objeto, "binarios")
+        se json.tipo(lista) == "vetor" {
+            var total: inteiro = json.tamanho(lista)
+            para (var i = 0; i < total; i = i + 1) {
+                var item = json.obterItem(lista, i)
+                se json.tipo(item) == "objeto" {
+                    versao.binarios.adicionar(BinarioVersao(
+                        campoTexto(item, "alvo"),
+                        campoTexto(item, "tipo"),
+                        campoTexto(item, "nomeArquivo"),
+                        campoTexto(item, "urlDownload"),
+                        campoTexto(item, "sha256")
+                    ))
+                }
+            }
+        }
+    }
     versao.nivelVerificacao = campoTexto(objeto, "nivelVerificacao")
     retorna versao
 }

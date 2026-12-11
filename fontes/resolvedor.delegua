@@ -5,7 +5,7 @@
 
 importar { Versao, analisarVersao, compararVersoes, ErroVersaoInvalida } de "./semver"
 importar { Restricao, analisarRestricao, ErroRestricaoInvalida } de "./restricao"
-importar { PacoteRegistro, VersaoRegistro } de "./modelos"
+importar { PacoteRegistro, VersaoRegistro, BinarioVersao } de "./modelos"
 importar { Trava, PacoteTravado, nomeArquivoTrava } de "./trava"
 importar { Origem, FonteOrigens, ehOrigem, analisarOrigem, ehNomePacoteSeguro, prefixoLocal, ErroOrigem } de "./origem"
 importar { ClienteRegistro, ErroRegistro } de "./registro"
@@ -216,12 +216,14 @@ classe Resolvido {
     nivelVerificacao: texto
     // Quem exigiu o pacote e com qual restrição, para mensagens de erro.
     requeridoPor: texto[]
+    binarios: BinarioVersao[]
 
     construtor(nome: texto, pacote: PacoteTravado, nivelVerificacao: texto) {
         isto.nome = nome
         isto.pacote = pacote
         isto.nivelVerificacao = nivelVerificacao
         isto.requeridoPor = []
+        isto.binarios = []
     }
 }
 
@@ -516,6 +518,7 @@ funcao resolver(fonte: Fonte, origens: FonteOrigens, raiz: dicionário, travado:
             } senao {
                 var travadoEscolhido = PacoteTravado("", "")
                 var nivel = ""
+                var binariosEscolhidos: BinarioVersao[] = []
                 // O pacote foi bloqueado: não entra no resultado, nem as dependências dele.
                 var ignorar = falso
                 se temOrigem {
@@ -564,12 +567,14 @@ funcao resolver(fonte: Fonte, origens: FonteOrigens, raiz: dicionário, travado:
                         }
                         travadoEscolhido = pacoteTravadoDe(escolhida, pacote)
                         nivel = escolhida.nivelVerificacao
+                        binariosEscolhidos = escolhida.binarios
                     }
                 }
 
                 se nao ignorar {
                     var resolvido = Resolvido(atual.nome, travadoEscolhido, nivel)
                     resolvido.requeridoPor.adicionar(exigencia)
+                    resolvido.binarios = binariosEscolhidos
                     resultado.resolvidos[atual.nome] = resolvido
 
                     var dependencias: texto[] = nomesOrdenados(travadoEscolhido.dependencias)
