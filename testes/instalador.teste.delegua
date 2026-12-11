@@ -1,10 +1,10 @@
 // Porte de interno/instalador/instalador_test.go do pacote-go. O Instalador roda no modo
 // simulado: clones e chamadas ao npm são registrados em vez de executados.
 importar { Verificador } de "./verificador"
-importar { VersaoRegistro, nomeManifesto } de "../fontes/modelos"
+importar { VersaoRegistro, BinarioVersao, nomeManifesto } de "../fontes/modelos"
 importar { Trava, PacoteTravado, lerTrava, gravarTrava, nomeArquivoTrava } de "../fontes/trava"
-importar { Fonte, FonteMemoria } de "../fontes/resolvedor"
-importar { Instalador, OpcoesInstalacao, Especificacao, separarEspecificacao, especificacaoNpm } de "../fontes/instalador"
+importar { Fonte, FonteMemoria, Resolvido } de "../fontes/resolvedor"
+importar { Instalador, OpcoesInstalacao, Especificacao, separarEspecificacao, especificacaoNpm, ehSha256Valido, extrairSha256, calcularSha256Arquivo } de "../fontes/instalador"
 
 var v = Verificador("instalador")
 var arquivos = importar("arquivos")
@@ -239,6 +239,120 @@ para (var i = 0; i < casos.tamanho(); i = i + 2) {
     var separada = separarEspecificacao(entrada)
     v.igual(separada.nome + "|" + separada.restricao, esperado, "separarEspecificacao(\"" + entrada + "\")")
 }
+
+// TestAlvoAtualEInstalacaoDeBinarios
+var fonteBin = FonteMemoria()
+var vaziaBin: texto[] = []
+var versaoBin = versao("1.0.0", ["node", "llvm"], vaziaBin)
+var instBinLlvm = novoInstaladorTeste("binarios-llvm", fonteBin, "llvm", "{\"nome\": \"app\", \"dependencias\": {\"nativo\": \"^1.0.0\"}}")
+var alvo = instBinLlvm.alvoAtual()
+v.verificar(alvo.inclui("-"), "alvoAtual contém hífen: " + alvo)
+v.verificar(nao alvo.inclui("win32") e nao alvo.inclui("x64"), "alvoAtual normaliza win32/x64: " + alvo)
+
+versaoBin.binarios.adicionar(BinarioVersao(alvo, "executavel", "nativo-" + alvo + ".exe", "https://exemplo.test/nativo.exe", "abc"))
+versaoBin.binarios.adicionar(BinarioVersao(alvo, "biblioteca_dinamica", "libnativo.dll", "https://exemplo.test/libnativo.dll", "def"))
+versaoBin.binarios.adicionar(BinarioVersao("outro-alvo", "executavel", "nativo-outro-alvo", "https://exemplo.test/outro", "ghi"))
+versaoBin.binarios.adicionar(BinarioVersao(alvo, "executavel", "sem-url-" + alvo, "", "jkl"))
+versaoBin.binarios.adicionar(BinarioVersao(alvo, "executavel", "", "https://exemplo.test/sem-nome", "mno"))
+versaoBin.binarios.adicionar(BinarioVersao(alvo, "executavel", "../escape-" + alvo, "https://exemplo.test/escape", "pqr"))
+fonteBin.adicionarVersao("nativo", versaoBin)
+
+instBinLlvm.instalarDependencias()
+var clonesBin: texto[] = instBinLlvm.clones
+var registrosBin = clonesBin.juntar("\n").substituir("\\", "/")
+v.contem(registrosBin, "pacotes/llvm/nativo v1.0.0@hash-1.0.0", "clone do pacote nativo em llvm")
+v.contem(registrosBin, "binario nativo executavel pacotes/.bin/nativo.exe", "executável instalado em pacotes/.bin sem sufixo de alvo")
+v.contem(registrosBin, "binario nativo biblioteca_dinamica pacotes/llvm/nativo/lib/" + alvo + "/libnativo.dll", "biblioteca instalada em pacotes/llvm/<nome>/lib/<alvo>")
+v.verificar(clonesBin.tamanho() == 3, "apenas clone + 2 binários válidos instalados: " + texto(clonesBin.tamanho()))
+
+// Na realização node, binários pré-compilados não são instalados.
+var instBinNode = novoInstaladorTeste("binarios-node", fonteBin, "node", "{\"nome\": \"app\", \"dependencias\": {\"nativo\": \"^1.0.0\"}}")
+instBinNode.instalarDependencias()
+var clonesBinNode: texto[] = instBinNode.clones
+v.igual(clonesBinNode.juntar("|"), "pacotes/node/nativo v1.0.0@hash-1.0.0", "realização node não instala binários")
+
+// TestSha256Helpers
+var shaAbc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+v.verificar(ehSha256Valido(shaAbc), "sha256 minúsculo válido")
+v.verificar(ehSha256Valido("BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD"), "sha256 maiúsculo válido")
+v.verificar(nao ehSha256Valido("abc"), "sha256 curto inválido")
+v.verificar(nao ehSha256Valido("zz7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"), "sha256 não-hex inválido")
+
+v.igual(extrairSha256("SHA256 hash of a.bin:\r\nBA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD\r\nCertUtil: -hashfile command completed successfully.\r\n"), shaAbc, "extrairSha256 de certutil")
+v.igual(extrairSha256(shaAbc + "  arquivo.bin\n"), shaAbc, "extrairSha256 de sha256sum/shasum")
+v.igual(extrairSha256("SHA2-256(arquivo.bin)= " + shaAbc + "\n"), shaAbc, "extrairSha256 de openssl")
+v.igual(extrairSha256("sem hash aqui"), "", "extrairSha256 sem hash")
+
+var arquivoAbc = arquivos.juntarCaminhos(base, "abc.bin")
+arquivos.escreverTexto(arquivoAbc, "abc")
+v.igual(calcularSha256Arquivo(arquivoAbc), shaAbc, "calcularSha256Arquivo de arquivo real")
+v.igual(calcularSha256Arquivo(arquivos.juntarCaminhos(base, "inexistente.bin")), "", "calcularSha256Arquivo de arquivo ausente")
+
+// TestInstalarBinariosRealComSha256EIdempotencia
+funcao urlArquivoLocal(caminho: texto): texto {
+    var barras: texto = caminho.substituir("\\", "/")
+    se barras.comecaCom("/") {
+        retorna "file://" + barras
+    }
+    retorna "file:///" + barras
+}
+
+funcao erroInstalarBinarios(inst: Instalador, res: Resolvido, jaInstalado: lógico): texto {
+    tente {
+        inst.instalarBinarios(res, "llvm", jaInstalado)
+    } pegue (erro: Excecao) {
+        retorna erro.mensagem
+    }
+    retorna ""
+}
+
+var instReal = novoInstaladorTeste("binarios-real", fonteBin, "llvm", "")
+instReal.simulado = falso
+var urlAbc = urlArquivoLocal(arquivoAbc)
+var pacoteReal = PacoteTravado("1.0.0", "hash-1.0.0")
+
+// 1. Download válido com verificação de SHA-256
+var resOk = Resolvido("nativo", pacoteReal, "verificado")
+resOk.binarios.adicionar(BinarioVersao(alvo, "executavel", "nativo-" + alvo + ".exe", urlAbc, shaAbc))
+v.igual(erroInstalarBinarios(instReal, resOk, falso), "", "download real com SHA-256 válido")
+var destinoReal = arquivos.juntarCaminhos(arquivos.juntarCaminhos(arquivos.juntarCaminhos(instReal.opcoes.diretorio, "pacotes"), ".bin"), "nativo.exe")
+v.igual(arquivos.lerTexto(destinoReal), "abc", "conteúdo do binário instalado")
+v.verificar(nao arquivos.existe(destinoReal + ".tmp"), "arquivo temporário removido após instalação")
+
+// 2. Idempotência: já instalado com SHA-256 igual pula o download (mesmo com URL quebrada)
+instReal.textoSaida = ""
+var resIdempotente = Resolvido("nativo", pacoteReal, "verificado")
+resIdempotente.binarios.adicionar(BinarioVersao(alvo, "executavel", "nativo-" + alvo + ".exe", "file:///nao-existe-jamais", shaAbc))
+v.igual(erroInstalarBinarios(instReal, resIdempotente, falso), "", "reinstalação idempotente não falha com URL inválida")
+v.contem(instReal.textoSaida, "já instalado", "informa que o binário já está instalado")
+
+// 3. Arquivo corrompido em disco: detecta divergência de hash e baixa novamente
+instReal.textoSaida = ""
+arquivos.escreverTexto(destinoReal, "corrompido")
+v.igual(erroInstalarBinarios(instReal, resOk, verdadeiro), "", "repara arquivo corrompido em disco")
+v.igual(arquivos.lerTexto(destinoReal), "abc", "conteúdo restaurado após novo download")
+
+// 4. SHA-256 divergente no download: falha, limpa .tmp e não grava destino
+var resAdulterado = Resolvido("nativo", pacoteReal, "verificado")
+resAdulterado.binarios.adicionar(BinarioVersao(alvo, "executavel", "ruim-" + alvo + ".exe", urlAbc, "0000000000000000000000000000000000000000000000000000000000000000"))
+v.contem(erroInstalarBinarios(instReal, resAdulterado, falso), "verificação SHA-256 falhou", "rejeita binário com SHA-256 divergente")
+var destinoRuim = arquivos.juntarCaminhos(arquivos.juntarCaminhos(arquivos.juntarCaminhos(instReal.opcoes.diretorio, "pacotes"), ".bin"), "ruim.exe")
+v.verificar(nao arquivos.existe(destinoRuim), "binário com SHA-256 inválido não é salvo no destino")
+v.verificar(nao arquivos.existe(destinoRuim + ".tmp"), "temporário do binário inválido é removido")
+
+// 5. Sem SHA-256: pula se pacoteJaInstalado=verdadeiro, baixa de novo se pacoteJaInstalado=falso
+instReal.textoSaida = ""
+var resSemShaQuebrado = Resolvido("nativo", pacoteReal, "verificado")
+resSemShaQuebrado.binarios.adicionar(BinarioVersao(alvo, "executavel", "nativo-" + alvo + ".exe", "file:///nao-existe-jamais", ""))
+v.igual(erroInstalarBinarios(instReal, resSemShaQuebrado, verdadeiro), "", "sem SHA-256 pula download quando pacote já estava instalado")
+v.contem(instReal.textoSaida, "já instalado", "sem SHA-256 informa já instalado")
+
+var arquivoNovo = arquivos.juntarCaminhos(base, "novo.bin")
+arquivos.escreverTexto(arquivoNovo, "v2")
+var resSemShaNovo = Resolvido("nativo", pacoteReal, "verificado")
+resSemShaNovo.binarios.adicionar(BinarioVersao(alvo, "executavel", "nativo-" + alvo + ".exe", urlArquivoLocal(arquivoNovo), ""))
+v.igual(erroInstalarBinarios(instReal, resSemShaNovo, falso), "", "sem SHA-256 baixa novamente quando pacote foi atualizado")
+v.igual(arquivos.lerTexto(destinoReal), "v2", "binário atualizado sem SHA-256")
 
 arquivos.remover(base)
 v.finalizar()
