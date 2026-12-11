@@ -77,7 +77,7 @@ jobs:
 
       - name: delegua-llvm do npm
         run: |
-          npm install --prefix "$RUNNER_TEMP/delegua-llvm" --no-audit --no-fund "@designliquido/delegua-llvm@$DELEGUA_LLVM_NPM"
+          npm install --prefix "$RUNNER_TEMP/delegua-llvm" --no-audit --no-fund "@designliquido/delegua-llvm@$DELEGUA_LLVM_NPM" "@designliquido/delegua@1.29.1"
           npm ls --prefix "$RUNNER_TEMP/delegua-llvm" @designliquido/delegua-llvm
           echo "$RUNNER_TEMP/delegua-llvm/node_modules/.bin" >> $GITHUB_PATH
 

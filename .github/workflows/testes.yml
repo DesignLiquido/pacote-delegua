@@ -69,7 +69,7 @@ jobs:
         if: env.ORIGEM == 'npm'
         run: |
           versao="${VERSAO:-$DELEGUA_LLVM_NPM}"
-          npm install --prefix "$RUNNER_TEMP/delegua-llvm" --no-audit --no-fund "@designliquido/delegua-llvm@$versao"
+          npm install --prefix "$RUNNER_TEMP/delegua-llvm" --no-audit --no-fund "@designliquido/delegua-llvm@$versao" "@designliquido/delegua@1.29.1"
           echo "$RUNNER_TEMP/delegua-llvm/node_modules/.bin" >> $GITHUB_PATH
 
       # Execução manual com origem git: compila o delegua-llvm a partir do repositório, para
