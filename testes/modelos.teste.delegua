@@ -1,6 +1,6 @@
 // Testes de fontes/modelos.delegua (o pacote-go não tem testes para interno/modelos).
 importar { Verificador } de "./verificador"
-importar { lerPacotecaJsonc, pacoteRegistroDeJson, versaoRegistroDeJson, VersaoRegistro, PacotecaJsonc, Simbolo, Argumento } de "../fontes/modelos"
+importar { lerPacotecaJsonc, pacoteRegistroDeJson, versaoRegistroDeJson, VersaoRegistro, PacotecaJsonc, Simbolo, Argumento, CompilacaoPacote, BinarioVersao } de "../fontes/modelos"
 
 var v = Verificador("modelos")
 var json = importar("json")
@@ -55,5 +55,40 @@ v.verificar(nao semTag.publicada(), "versão sem tag não é publicada")
 var semCommit = VersaoRegistro("1.2.0")
 semCommit.tagGitHub = "v1.2.0"
 v.verificar(nao semCommit.publicada(), "versão sem commit não é publicada")
+
+// Configuração de compilação no pacoteca.jsonc
+v.verificar(nao pacoteca.compilacao.bibliotecaDinamica, "compilacao ausente: bibliotecaDinamica falso")
+v.igual(pacoteca.compilacao.pontoEntradaBiblioteca, "", "compilacao ausente: pontoEntradaBiblioteca vazio")
+var alvosVazios: texto[] = pacoteca.compilacao.alvos
+v.verificar(alvosVazios.tamanho() == 0, "compilacao ausente: alvos vazio")
+
+var comCompilacao = lerPacotecaJsonc("{\n  \"nome\": \"nativo\",\n  \"versao\": \"1.0.0\",\n  \"realizacoes\": [\"llvm\"],\n  \"compilacao\": {\n    \"bibliotecaDinamica\": true,\n    \"pontoEntradaBiblioteca\": \"fontes/lib.delegua\",\n    \"executaveis\": {\"nativo-cli\": \"fontes/cli.delegua\"},\n    \"alvos\": [\"linux-amd64\", \"windows-amd64\"]\n  }\n}")
+var comp: CompilacaoPacote = comCompilacao.compilacao
+v.verificar(comp.bibliotecaDinamica, "compilacao.bibliotecaDinamica")
+v.igual(comp.pontoEntradaBiblioteca, "fontes/lib.delegua", "compilacao.pontoEntradaBiblioteca")
+var cliComp: texto = comp.executaveis["nativo-cli"]
+v.igual(cliComp, "fontes/cli.delegua", "compilacao.executaveis")
+var alvosComp: texto[] = comp.alvos
+v.igual(alvosComp.juntar(","), "linux-amd64,windows-amd64", "compilacao.alvos")
+
+// Binários pré-compilados na resposta de versão do registro
+var binariosVazios: BinarioVersao[] = publicada.binarios
+v.verificar(binariosVazios.tamanho() == 0, "versão sem binarios tem lista vazia")
+
+var comBinarios = versaoRegistroDeJson(json.textoParaJson("{\"versao\": \"1.0.0\", \"tagGitHub\": \"v1.0.0\", \"hashCommit\": \"abc\", \"binarios\": [{\"alvo\": \"windows-amd64\", \"tipo\": \"executavel\", \"nomeArquivo\": \"ferramenta-windows-amd64.exe\", \"urlDownload\": \"https://exemplo.test/ferramenta.exe\", \"sha256\": \"deadbeef\"}, {\"alvo\": \"linux-amd64\", \"tipo\": \"biblioteca_dinamica\", \"nomeArquivo\": \"libmat.so\", \"urlDownload\": \"https://exemplo.test/libmat.so\", \"sha256\": \"cafebabe\"}]}"))
+var binarios: BinarioVersao[] = comBinarios.binarios
+v.verificar(binarios.tamanho() == 2, "dois binários na versão")
+var binExec: BinarioVersao = binarios[0]
+v.igual(binExec.alvo, "windows-amd64", "binário executável alvo")
+v.igual(binExec.categoria, "executavel", "binário executável categoria")
+v.igual(binExec.nomeArquivo, "ferramenta-windows-amd64.exe", "binário executável nomeArquivo")
+v.igual(binExec.urlDownload, "https://exemplo.test/ferramenta.exe", "binário executável urlDownload")
+v.igual(binExec.sha256, "deadbeef", "binário executável sha256")
+var binLib: BinarioVersao = binarios[1]
+v.igual(binLib.alvo, "linux-amd64", "binário biblioteca alvo")
+v.igual(binLib.categoria, "biblioteca_dinamica", "binário biblioteca categoria")
+v.igual(binLib.nomeArquivo, "libmat.so", "binário biblioteca nomeArquivo")
+v.igual(binLib.urlDownload, "https://exemplo.test/libmat.so", "binário biblioteca urlDownload")
+v.igual(binLib.sha256, "cafebabe", "binário biblioteca sha256")
 
 v.finalizar()

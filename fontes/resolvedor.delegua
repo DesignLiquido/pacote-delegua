@@ -398,6 +398,10 @@ funcao pacoteTravadoDe(escolhida: VersaoRegistro, pacote: PacoteRegistro): Pacot
         var restricao: texto = escolhida.dependencias[dependencia]
         travado.dependencias[dependencia] = restricao
     }
+    var binarios: BinarioVersao[] = escolhida.binarios
+    para cada binario em binarios {
+        travado.binarios.adicionar(binario)
+    }
     retorna travado
 }
 

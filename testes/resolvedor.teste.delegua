@@ -1,6 +1,6 @@
 // Porte de interno/resolvedor/resolvedor_test.go do pacote-go.
 importar { Verificador } de "./verificador"
-importar { VersaoRegistro } de "../fontes/modelos"
+importar { VersaoRegistro, BinarioVersao } de "../fontes/modelos"
 importar { Trava, PacoteTravado } de "../fontes/trava"
 importar { Fonte, FonteMemoria, Resultado, Resolvido, resolver, ErroResolucao, ErroConflito } de "../fontes/resolvedor"
 importar { BuscadorOrigens } de "../fontes/origem"
@@ -193,5 +193,28 @@ v.contem(erro12, "lib@1.0.0 exige ruim ^2.0.0", "exigido por lib")
 v.contem(erro12, "atualize-o", "como lidar com bloqueado indireto")
 v.verificar(nao erro12.inclui("pacote remover"), "bloqueado indireto não se remove do pacoteca.jsonc")
 v.verificar(fonte12.consultas("dep-do-ruim") == 0, "dependências de pacote bloqueado não são resolvidas")
+
+// TestResolvePropagaBinariosDaVersaoEscolhida
+var fonte13 = FonteMemoria()
+var v100 = publicada("1.0.0", nenhuma)
+v100.binarios.adicionar(BinarioVersao("linux-amd64", "executavel", "cli-linux-amd64", "https://exemplo.test/1.0.0/cli", "aaa"))
+var v110 = publicada("1.1.0", nenhuma)
+v110.binarios.adicionar(BinarioVersao("windows-amd64", "executavel", "cli-windows-amd64.exe", "https://exemplo.test/1.1.0/cli.exe", "bbb"))
+v110.binarios.adicionar(BinarioVersao("windows-amd64", "biblioteca_dinamica", "libcli.dll", "https://exemplo.test/1.1.0/libcli.dll", "ccc"))
+fonte13.adicionarVersao("cli", v100)
+fonte13.adicionarVersao("cli", v110)
+var raiz13: dicionário = {}
+raiz13["cli"] = "^1.0.0"
+var resultado13 = resolver(fonte13, BuscadorOrigens("", ClienteGit()), raiz13, Trava())
+var cli13: Resolvido = resultado13.obter("cli")
+var binarios13: BinarioVersao[] = cli13.binarios
+v.verificar(binarios13.tamanho() == 2, "binários da versão escolhida propagados: " + texto(binarios13.tamanho()))
+var primeiroBin13: BinarioVersao = binarios13[0]
+var segundoBin13: BinarioVersao = binarios13[1]
+v.igual(primeiroBin13.nomeArquivo + "|" + segundoBin13.nomeArquivo, "cli-windows-amd64.exe|libcli.dll", "nomes dos binários propagados")
+var trava13 = resultado13.paraTrava()
+var cliTravado13: PacoteTravado = trava13.obter("cli")
+var binariosTravados13: BinarioVersao[] = cliTravado13.binarios
+v.verificar(binariosTravados13.tamanho() == 2, "binários incluídos no PacoteTravado")
 
 v.finalizar()
