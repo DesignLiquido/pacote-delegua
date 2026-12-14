@@ -5,7 +5,7 @@ importar { Verificador } de "./verificador"
 importar { BuscadorOrigens } de "../fontes/origem"
 importar { ClienteGit } de "../fontes/git"
 importar { ClienteRegistro, ErroRegistro } de "../fontes/registro"
-importar { PacoteRegistro, VersaoRegistro } de "../fontes/modelos"
+importar { PacoteRegistro, VersaoRegistro, BinarioVersao } de "../fontes/modelos"
 importar { Trava } de "../fontes/trava"
 importar { Fonte, Resolvido, Resultado, FonteRegistro, resolver, ErroResolucao } de "../fontes/resolvedor"
 
@@ -84,6 +84,10 @@ v.contem(ultimaRequisicao(url), "\"autorizacao\":\"Bearer token-teste\"", "token
 var segunda: VersaoRegistro = versoes[1]
 var restricaoFisica: texto = segunda.dependencias["fisica"]
 v.igual(segunda.versao + " " + restricaoFisica, "1.1.0 ^0.5", "versão com dependências")
+var binariosSegunda: BinarioVersao[] = segunda.binarios
+v.verificar(binariosSegunda.tamanho() == 2, "versão com binários do registro")
+var binMatExec: BinarioVersao = binariosSegunda[0]
+v.igual(binMatExec.alvo + " " + binMatExec.categoria + " " + binMatExec.nomeArquivo, "windows-amd64 executavel mat-windows-amd64.exe", "binário executável vindo da API")
 var terceira: VersaoRegistro = versoes[2]
 v.verificar(nao terceira.publicada(), "versão sem tag não publicada")
 
@@ -115,6 +119,8 @@ var nomes: texto[] = resultado.nomes()
 v.igual(nomes.juntar(","), "fisica,mat", "resolução busca as dependências no registro")
 var matResolvido: Resolvido = resultado.obter("mat")
 v.igual(matResolvido.pacote.versao + " " + matResolvido.pacote.urlRepositorio, "1.1.0 https://github.com/org/mat", "versão e URL vindas do registro")
+var binariosResolvido: BinarioVersao[] = matResolvido.binarios
+v.verificar(binariosResolvido.tamanho() == 2, "binários propagados na resolução via registro")
 
 var raizDesativada: dicionário = {}
 raizDesativada["desativado"] = "*"

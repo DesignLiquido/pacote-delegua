@@ -2,6 +2,7 @@
 // saída do Serializar() do Go.
 importar { Verificador } de "./verificador"
 importar { Trava, PacoteTravado, serializarTrava, travasIguais, analisarTrava, lerTrava, gravarTrava, nomeArquivoTrava, formatoAtualTrava, ErroTrava } de "../fontes/trava"
+importar { BinarioVersao } de "../fontes/modelos"
 
 var v = Verificador("trava")
 var arquivos = importar("arquivos")
@@ -77,6 +78,27 @@ v.igual(serializarTrava(Trava()), "{\n  \"formato\": 1,\n  \"pacotes\": {}\n}\n"
 
 // Ler o que o Go gravou e regravar dá o mesmo texto.
 v.igual(serializarTrava(analisarTrava(esperadoGo, "pacoteca.trava")), esperadoGo, "ida e volta")
+
+// Serialização e leitura de binarios no pacoteca.trava (campo omitido quando vazio).
+var travaBin = Trava()
+var nativo = PacoteTravado("1.0.0", "abc")
+nativo.tag = "v1.0.0"
+nativo.realizacoes.adicionar("llvm")
+nativo.binarios.adicionar(BinarioVersao("windows-amd64", "executavel", "cli-windows-amd64.exe", "https://exemplo.test/cli.exe", "deadbeef"))
+nativo.binarios.adicionar(BinarioVersao("linux-amd64", "biblioteca_dinamica", "libcli.so", "https://exemplo.test/libcli.so", ""))
+travaBin.definir("nativo", nativo)
+var serializadaBin = serializarTrava(travaBin)
+v.contem(serializadaBin, "\"binarios\": [", "campo binarios serializado quando presente")
+v.contem(serializadaBin, "\"sha256\": \"deadbeef\"", "sha256 presente quando informado")
+var lidaBin = analisarTrava(serializadaBin, "pacoteca.trava")
+v.verificar(travasIguais(travaBin, lidaBin), "ida e volta de trava com binarios")
+var nativoLido: PacoteTravado = lidaBin.obter("nativo")
+var binsLidos: BinarioVersao[] = nativoLido.binarios
+v.verificar(binsLidos.tamanho() == 2, "dois binarios lidos da trava")
+var bin0: BinarioVersao = binsLidos[0]
+var bin1: BinarioVersao = binsLidos[1]
+v.igual(bin0.alvo + "|" + bin0.categoria + "|" + bin0.nomeArquivo + "|" + bin0.sha256, "windows-amd64|executavel|cli-windows-amd64.exe|deadbeef", "primeiro binario lido")
+v.igual(bin1.alvo + "|" + bin1.categoria + "|" + bin1.nomeArquivo + "|" + bin1.sha256, "linux-amd64|biblioteca_dinamica|libcli.so|", "segundo binario sem sha256")
 
 arquivos.remover(caminho)
 arquivos.remover(diretorio)

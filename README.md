@@ -120,6 +120,28 @@ O `pacote instalar` e o `pacote ambiente` gravam os scripts em `pacotes/.bin`. E
 
 Se a política de execução do PowerShell bloquear o `ativar.ps1`, use o `pacote ambiente ativar`, que não passa por ela, ou `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. O `pacote ambiente shell` abre o PowerShell com a política `Bypass` só para aquele processo.
 
+## Binários e bibliotecas pré-compiladas
+
+Um pacote com suporte à realização `llvm` pode declarar configuração de compilação no `pacoteca.jsonc`:
+
+```jsonc
+"compilacao": {
+  "bibliotecaDinamica": true,
+  "pontoEntradaBiblioteca": "fontes/lib.delegua",
+  "executaveis": {
+    "minha-cli": "fontes/cli.delegua"
+  },
+  "alvos": ["linux-amd64", "windows-amd64", "darwin-arm64"]
+}
+```
+
+Quando o registro publica artefatos pré-compilados (`binarios`) para uma versão, `pacote instalar` (na realização `llvm`) baixa os correspondentes ao sistema e arquitetura atuais:
+
+- **Executáveis** (`tipo: "executavel"`): salvos em `pacotes/.bin/<comando>` (sem o sufixo `-<alvo>`), com permissão de execução no Linux/macOS. O `pacote executar` executa o binário nativo diretamente, sem passar pelo interpretador, e o `gravarAtalhos` não o sobrescreve com atalho de script.
+- **Bibliotecas dinâmicas** (ex.: `tipo: "biblioteca_dinamica"`): salvas em `pacotes/llvm/<nome>/lib/<alvo>/<arquivo>`.
+
+Quando o registro informa o campo `sha256`, o download é feito em arquivo temporário e validado antes de ser salvo no destino; se o arquivo já estiver instalado com o mesmo `sha256`, o download é ignorado. Os binários também ficam registrados no `pacoteca.trava`, e executáveis nativos obsoletos são removidos de `pacotes/.bin` ao atualizar ou remover pacotes.
+
 ## Origem das dependências
 
 No `pacoteca.jsonc`, o valor de uma dependência é uma restrição de versão, atendida pelo registro, ou a origem do pacote:

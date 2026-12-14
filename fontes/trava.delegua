@@ -7,6 +7,7 @@
 // [] (o Go grava null para lista nula).
 
 importar { campoTexto, campoInteiro, lerListaTexto, lerDicionarioTexto } de "./jsonc"
+importar { BinarioVersao } de "./modelos"
 
 classe ErroTrava herda Excecao {
     construtor(mensagem: texto) {
@@ -38,6 +39,8 @@ classe PacoteTravado {
     pacoteNpm: texto
     // nome do pacote → restrição de versão
     dependencias: dicionário
+    // artefatos pré-compilados da versão (executáveis e bibliotecas dinâmicas)
+    binarios: BinarioVersao[]
 
     construtor(versao: texto, hashCommit: texto) {
         isto.versao = versao
@@ -49,6 +52,7 @@ classe PacoteTravado {
         isto.pontoDeEntrada = ""
         isto.pacoteNpm = ""
         isto.dependencias = {}
+        isto.binarios = []
     }
 }
 
@@ -137,6 +141,30 @@ funcao serializarDicionarioTexto(mapa: dicionário, recuo: texto): texto {
     retorna "{\n" + itens.juntar(",\n") + "\n" + recuo + "}"
 }
 
+funcao serializarBinario(binario: BinarioVersao, recuo: texto): texto {
+    var dentro = recuo + "  "
+    var campos: texto[] = []
+    campos.adicionar(dentro + "\"alvo\": " + textoJson(binario.alvo))
+    campos.adicionar(dentro + "\"tipo\": " + textoJson(binario.categoria))
+    campos.adicionar(dentro + "\"nomeArquivo\": " + textoJson(binario.nomeArquivo))
+    campos.adicionar(dentro + "\"urlDownload\": " + textoJson(binario.urlDownload))
+    se binario.sha256 != "" {
+        campos.adicionar(dentro + "\"sha256\": " + textoJson(binario.sha256))
+    }
+    retorna "{\n" + campos.juntar(",\n") + "\n" + recuo + "}"
+}
+
+funcao serializarListaBinarios(lista: BinarioVersao[], recuo: texto): texto {
+    se lista.tamanho() == 0 {
+        retorna "[]"
+    }
+    var itens: texto[] = []
+    para cada item em lista {
+        itens.adicionar(recuo + "  " + serializarBinario(item, recuo + "  "))
+    }
+    retorna "[\n" + itens.juntar(",\n") + "\n" + recuo + "]"
+}
+
 funcao serializarPacoteTravado(pacote: PacoteTravado, recuo: texto): texto {
     var dentro = recuo + "  "
     var campos: texto[] = []
@@ -157,6 +185,9 @@ funcao serializarPacoteTravado(pacote: PacoteTravado, recuo: texto): texto {
     var chavesDependencias: texto[] = pacote.dependencias.chaves()
     se chavesDependencias.tamanho() > 0 {
         campos.adicionar(dentro + "\"dependencias\": " + serializarDicionarioTexto(pacote.dependencias, dentro))
+    }
+    se pacote.binarios.tamanho() > 0 {
+        campos.adicionar(dentro + "\"binarios\": " + serializarListaBinarios(pacote.binarios, dentro))
     }
     retorna "{\n" + campos.juntar(",\n") + "\n" + recuo + "}"
 }
@@ -189,6 +220,25 @@ funcao pacoteTravadoDeJson(objeto: texto): PacoteTravado {
     pacote.pontoDeEntrada = campoTexto(objeto, "pontoDeEntrada")
     pacote.pacoteNpm = campoTexto(objeto, "pacoteNpm")
     lerDicionarioTexto(objeto, "dependencias", pacote.dependencias)
+    var json = importar("json")
+    se json.contemCampo(objeto, "binarios") {
+        var lista = json.obterCampo(objeto, "binarios")
+        se json.tipo(lista) == "vetor" {
+            var total: inteiro = json.tamanho(lista)
+            para (var i = 0; i < total; i = i + 1) {
+                var item = json.obterItem(lista, i)
+                se json.tipo(item) == "objeto" {
+                    pacote.binarios.adicionar(BinarioVersao(
+                        campoTexto(item, "alvo"),
+                        campoTexto(item, "tipo"),
+                        campoTexto(item, "nomeArquivo"),
+                        campoTexto(item, "urlDownload"),
+                        campoTexto(item, "sha256")
+                    ))
+                }
+            }
+        }
+    }
     retorna pacote
 }
 

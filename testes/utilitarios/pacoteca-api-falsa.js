@@ -25,7 +25,20 @@ function reiniciar() {
     versoes = {
         mat: [
             { id: 'v1', pacoteId: 'p1', versao: '1.0.0', tagGitHub: 'v1.0.0', hashCommit: 'hash-1.0.0', realizacoes: ['node'], dependencias: {}, nivelVerificacao: 'verificado' },
-            { id: 'v2', pacoteId: 'p1', versao: '1.1.0', tagGitHub: 'v1.1.0', hashCommit: 'hash-1.1.0', realizacoes: ['node'], dependencias: { fisica: '^0.5' }, nivelVerificacao: 'verificado' },
+            {
+                id: 'v2',
+                pacoteId: 'p1',
+                versao: '1.1.0',
+                tagGitHub: 'v1.1.0',
+                hashCommit: 'hash-1.1.0',
+                realizacoes: ['node', 'llvm'],
+                dependencias: { fisica: '^0.5' },
+                binarios: [
+                    { alvo: 'windows-amd64', tipo: 'executavel', nomeArquivo: 'mat-windows-amd64.exe', urlDownload: 'https://exemplo.test/mat-windows-amd64.exe', sha256: 'sha-mat-exe' },
+                    { alvo: 'linux-amd64', tipo: 'biblioteca_dinamica', nomeArquivo: 'libmat.so', urlDownload: 'https://exemplo.test/libmat.so', sha256: 'sha-mat-so' },
+                ],
+                nivelVerificacao: 'verificado',
+            },
             { id: 'v3', pacoteId: 'p1', versao: '2.0.0', tagGitHub: null, hashCommit: null, realizacoes: ['node'], dependencias: {}, nivelVerificacao: 'em_analise' },
         ],
         fisica: [{ id: 'v4', pacoteId: 'p3', versao: '0.5.2', tagGitHub: 'v0.5.2', hashCommit: 'hash-0.5.2', realizacoes: ['node'], dependencias: {}, nivelVerificacao: 'verificado' }],

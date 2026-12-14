@@ -24,12 +24,42 @@ classe Executavel {
     pacote: texto
     // Caminho absoluto do programa.
     programa: texto
+    // Caminho absoluto do binário nativo pré-compilado em pacotes/.bin, se existir.
+    binarioNativo: texto
 
     construtor(comando: texto, pacote: texto, programa: texto) {
         isto.comando = comando
         isto.pacote = pacote
         isto.programa = programa
+        isto.binarioNativo = ""
     }
+}
+
+// Indica se o arquivo é um atalho gerado pelo `pacote` em pacotes/.bin.
+funcao ehAtalhoPacote(caminho: texto): lógico {
+    var arquivos = importar("arquivos")
+    se nao arquivos.existe(caminho) {
+        retorna falso
+    }
+    var conteudo: texto = arquivos.lerTexto(caminho)
+    retorna conteudo != nulo e conteudo.inclui("pacote executar --diretorio")
+}
+
+// Caminho do binário nativo pré-compilado de `comando` em pacotes/.bin, ou "".
+funcao encontrarBinarioNativo(projeto: texto, comando: texto): texto {
+    se ehNomeReservado(comando) {
+        retorna ""
+    }
+    var arquivos = importar("arquivos")
+    var diretorio: texto = arquivos.juntarCaminhos(arquivos.juntarCaminhos(projeto, "pacotes"), diretorioAtalhos())
+    var caminho: texto = arquivos.juntarCaminhos(diretorio, comando)
+    se arquivos.existe(caminho + ".exe") {
+        retorna caminho + ".exe"
+    }
+    se arquivos.existe(caminho) e nao ehAtalhoPacote(caminho) {
+        retorna caminho
+    }
+    retorna ""
 }
 
 // Programa de um comando: um arquivo .delegua dentro do pacote.
@@ -77,12 +107,29 @@ funcao lerExecutaveis(projeto: texto, realizacao: texto, destino: Executavel[]) 
             } pegue (erro: ErroJsonc) {
                 manifesto = PacotecaJsonc()
             }
+            var vistosPacote: dicionário = {}
             var comandos: texto[] = manifesto.executaveis.chaves()
             var ordenados: texto[] = comandos.ordenar()
             para cada comando em ordenados {
                 var programa: texto = manifesto.executaveis[comando]
                 se ehNomeManifestoValido(comando) e ehProgramaValido(programa) {
-                    destino.adicionar(Executavel(comando, nome, arquivos.juntarCaminhos(diretorio, normalizarCaminho(programa))))
+                    var execItem = Executavel(comando, nome, arquivos.juntarCaminhos(diretorio, normalizarCaminho(programa)))
+                    execItem.binarioNativo = encontrarBinarioNativo(projeto, comando)
+                    destino.adicionar(execItem)
+                    vistosPacote[comando] = "sim"
+                }
+            }
+            var comandosComp: texto[] = manifesto.compilacao.executaveis.chaves()
+            var ordenadosComp: texto[] = comandosComp.ordenar()
+            para cada comandoComp em ordenadosComp {
+                se nao vistosPacote.contem(comandoComp) {
+                    var programaComp: texto = manifesto.compilacao.executaveis[comandoComp]
+                    se ehNomeManifestoValido(comandoComp) e ehProgramaValido(programaComp) {
+                        var execComp = Executavel(comandoComp, nome, arquivos.juntarCaminhos(diretorio, normalizarCaminho(programaComp)))
+                        execComp.binarioNativo = encontrarBinarioNativo(projeto, comandoComp)
+                        destino.adicionar(execComp)
+                        vistosPacote[comandoComp] = "sim"
+                    }
                 }
             }
         }
@@ -185,9 +232,17 @@ funcao interpretadorPadrao(): texto {
 }
 
 // Executa um comando no diretório atual e devolve o código de saída.
+// Se houver um binário nativo pré-compilado em pacotes/.bin, executa-o diretamente.
 funcao executarComandoInstalado(executavel: Executavel, interpretador: texto, argumentos: texto[]): inteiro {
     var arquivos = importar("arquivos")
     var processo = importar("processo")
+    se executavel.binarioNativo != "" e arquivos.existe(executavel.binarioNativo) {
+        var codigoNativo: inteiro = processo.executar(executavel.binarioNativo, argumentos, "")
+        se codigoNativo < 0 {
+            falhar ErroExecutavel("não foi possível executar o binário nativo '" + executavel.binarioNativo + "'")
+        }
+        retorna codigoNativo
+    }
     se nao arquivos.existe(executavel.programa) {
         falhar ErroExecutavel("o programa do comando '" + executavel.comando + "' não existe: " + executavel.programa)
     }
@@ -202,24 +257,91 @@ funcao executarComandoInstalado(executavel: Executavel, interpretador: texto, ar
     retorna codigo
 }
 
-// Apaga os atalhos, gravados pelo pacote, de comandos que não existem mais.
-funcao removerAtalhosAntigos(diretorio: texto, executaveis: Executavel[]) {
+// Arquivo interno em pacotes/.bin que registra os binários nativos instalados pelo pacote
+// (uma entrada por linha no formato "<pacote>\t<nomeArquivo>"), para limpeza posterior.
+funcao arquivoRegistroBinarios(diretorio: texto): texto {
+    var arquivos = importar("arquivos")
+    retorna arquivos.juntarCaminhos(diretorio, ".binarios-instalados")
+}
+
+// Registra um binário nativo instalado em pacotes/.bin pelo `pacote`.
+funcao registrarBinarioInstalado(projeto: texto, pacote: texto, nomeArquivo: texto) {
+    var arquivos = importar("arquivos")
+    var diretorio: texto = arquivos.juntarCaminhos(arquivos.juntarCaminhos(projeto, "pacotes"), diretorioAtalhos())
+    arquivos.criarDiretorio(diretorio)
+    var registro: texto = arquivoRegistroBinarios(diretorio)
+    var entrada: texto = pacote + "\t" + nomeArquivo
+    var entradas: dicionário = {}
+    se arquivos.existe(registro) {
+        var conteudo: texto = arquivos.lerTexto(registro)
+        se conteudo != nulo {
+            var linhas: texto[] = conteudo.dividir("\n")
+            para cada linha em linhas {
+                var aparada: texto = linha.substituir("\r", "").aparar()
+                se aparada != "" {
+                    entradas[aparada] = "sim"
+                }
+            }
+        }
+    }
+    entradas[entrada] = "sim"
+    var chaves: texto[] = entradas.chaves()
+    var ordenadas: texto[] = chaves.ordenar()
+    arquivos.escreverTexto(registro, ordenadas.juntar("\n") + "\n")
+}
+
+// Apaga os atalhos e binários nativos, gravados pelo pacote, de comandos que não existem mais.
+funcao removerAtalhosAntigos(projeto: texto, diretorio: texto, executaveis: Executavel[]) {
     var arquivos = importar("arquivos")
     var atuais: dicionário = {}
+    var pacotesComComandos: dicionário = {}
     para cada executavel em executaveis {
         atuais[executavel.comando] = "sim"
         atuais[executavel.comando + ".cmd"] = "sim"
+        atuais[executavel.comando + ".exe"] = "sim"
+        pacotesComComandos[executavel.pacote] = "sim"
     }
     var nomes: texto[] = arquivos.listarDiretorio(diretorio)
     para cada nome em nomes {
         se nao atuais.contem(nome) {
             var caminho: texto = arquivos.juntarCaminhos(diretorio, nome)
-            var conteudo: texto = arquivos.lerTexto(caminho)
-            se conteudo != nulo {
-                se conteudo.inclui("pacote executar --diretorio") {
-                    arquivos.remover(caminho)
+            se ehAtalhoPacote(caminho) {
+                arquivos.remover(caminho)
+            }
+        }
+    }
+    var registro: texto = arquivoRegistroBinarios(diretorio)
+    se arquivos.existe(registro) {
+        var conteudoReg: texto = arquivos.lerTexto(registro)
+        var mantidos: texto[] = []
+        se conteudoReg != nulo {
+            var baseLlvm: texto = arquivos.juntarCaminhos(arquivos.juntarCaminhos(projeto, "pacotes"), "llvm")
+            var linhas: texto[] = conteudoReg.dividir("\n")
+            para cada linha em linhas {
+                var aparada: texto = linha.substituir("\r", "").aparar()
+                var sep: inteiro = aparada.encontrar("\t")
+                se sep > 0 e sep + 1 < aparada.tamanho() {
+                    var pkg: texto = aparada.subtexto(0, sep)
+                    var arquivoBin: texto = aparada.subtexto(sep + 1, aparada.tamanho())
+                    var caminhoBin: texto = arquivos.juntarCaminhos(diretorio, arquivoBin)
+                    var pacoteExiste: lógico = arquivos.existe(arquivos.juntarCaminhos(baseLlvm, pkg))
+                    var deveManter: lógico = pacoteExiste e (atuais.contem(arquivoBin) ou nao pacotesComComandos.contem(pkg))
+                    se deveManter {
+                        se arquivos.existe(caminhoBin) {
+                            mantidos.adicionar(aparada)
+                        }
+                    } senao {
+                        se arquivos.existe(caminhoBin) {
+                            arquivos.remover(caminhoBin)
+                        }
+                    }
                 }
             }
+        }
+        se mantidos.tamanho() == 0 {
+            arquivos.remover(registro)
+        } senao {
+            arquivos.escreverTexto(registro, mantidos.juntar("\n") + "\n")
         }
     }
 }
@@ -456,7 +578,7 @@ funcao gravarAtalhos(projeto: texto) {
     }
     var diretorio: texto = arquivos.juntarCaminhos(arquivos.juntarCaminhos(projeto, "pacotes"), diretorioAtalhos())
     se arquivos.existe(diretorio) {
-        removerAtalhosAntigos(diretorio, executaveis)
+        removerAtalhosAntigos(projeto, diretorio, executaveis)
     }
     arquivos.criarDiretorio(diretorio)
     gravarScriptsAmbiente(projeto, diretorio)
@@ -466,11 +588,8 @@ funcao gravarAtalhos(projeto: texto) {
         se arquivos.existe(caminho + ".exe") {
             continua
         }
-        se arquivos.existe(caminho) {
-            var existente: texto = arquivos.lerTexto(caminho)
-            se existente == nulo ou nao existente.inclui("pacote executar --diretorio") {
-                continua
-            }
+        se arquivos.existe(caminho) e nao ehAtalhoPacote(caminho) {
+            continua
         }
         var conteudoSh = "#!/usr/bin/env sh\nexec pacote executar --diretorio \"$(cd \"$(dirname \"$0\")/../..\" && pwd)\" " + executavel.comando + " -- \"$@\"\n"
         var conteudoCmd = "@pacote executar --diretorio \"%~dp0..\\..\" " + executavel.comando + " -- %*\r\n"

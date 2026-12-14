@@ -7,7 +7,7 @@
 
 importar { PacotecaJsonc, BinarioVersao, lerPacotecaJsonc, nomeManifesto } de "./modelos"
 importar { ErroJsonc } de "./jsonc"
-importar { gravarAtalhos } de "./executaveis"
+importar { gravarAtalhos, registrarBinarioInstalado } de "./executaveis"
 importar { definirDependencia, removerDependencia, gravarManifesto, novoManifesto, ehNomeManifestoValido, nomeProjetoPadrao, ErroManifesto } de "./manifesto"
 importar { Trava, PacoteTravado, lerTrava, gravarTrava, travasIguais, nomeArquivoTrava } de "./trava"
 importar { Fonte, Resultado, Resolvido, resolver, abreviar } de "./resolvedor"
@@ -138,6 +138,68 @@ funcao realizacoesAlvo(suportadas: texto[], solicitada: texto, doProjeto: dicion
 
 funcao ehRealizacaoConhecida(realizacao: texto): lógico {
     retorna realizacao == "node" ou realizacao == "llvm" ou realizacao == "cgd"
+}
+
+// Verifica se um texto é um hash SHA-256 hexadecimal válido (64 dígitos hex).
+funcao ehSha256Valido(valor: texto): lógico {
+    se valor.tamanho() != 64 {
+        retorna falso
+    }
+    var hex = "0123456789abcdefABCDEF"
+    para (var i = 0; i < 64; i = i + 1) {
+        var caractere: texto = valor[i]
+        se nao hex.inclui(caractere) {
+            retorna falso
+        }
+    }
+    retorna verdadeiro
+}
+
+// Extrai o primeiro hash SHA-256 (em minúsculas) da saída de certutil, sha256sum, shasum ou openssl.
+funcao extrairSha256(saida: texto): texto {
+    se saida == "" {
+        retorna ""
+    }
+    var linhas: texto[] = saida.dividir("\n")
+    para cada linha em linhas {
+        var limpa: texto = linha.substituir("\r", "").substituir("\t", " ").aparar()
+        se limpa != "" {
+            var partes: texto[] = limpa.dividir(" ")
+            para cada parte em partes {
+                var candidato: texto = parte.aparar()
+                se ehSha256Valido(candidato) {
+                    retorna candidato.minusculo()
+                }
+            }
+        }
+    }
+    retorna ""
+}
+
+// Calcula o hash SHA-256 de um arquivo em disco (em minúsculas), ou "" se não for possível.
+funcao calcularSha256Arquivo(caminho: texto): texto {
+    var arquivos = importar("arquivos")
+    se nao arquivos.existe(caminho) {
+        retorna ""
+    }
+    var processo = importar("processo")
+    var so: texto = processo.sistemaOperacional()
+    se so == "windows" ou so == "win32" {
+        var saidaWin: texto = processo.executarCapturando("certutil", ["-hashfile", caminho, "SHA256"], "")
+        retorna extrairSha256(saidaWin)
+    }
+    var saidaSha256sum: texto = processo.executarCapturando("sha256sum", [caminho], "")
+    var hash: texto = extrairSha256(saidaSha256sum)
+    se hash != "" {
+        retorna hash
+    }
+    var saidaShasum: texto = processo.executarCapturando("shasum", ["-a", "256", caminho], "")
+    hash = extrairSha256(saidaShasum)
+    se hash != "" {
+        retorna hash
+    }
+    var saidaOpenssl: texto = processo.executarCapturando("openssl", ["dgst", "-sha256", caminho], "")
+    retorna extrairSha256(saidaOpenssl)
 }
 
 // Orquestra a resolução e a instalação de pacotes Delégua.
@@ -618,7 +680,7 @@ classe Instalador {
         }
 
         se realizacao == "llvm" e nao ehPacoteLocal(pacote) e resolvido.binarios.tamanho() > 0 {
-            isto.instalarBinarios(resolvido, realizacao)
+            isto.instalarBinarios(resolvido, realizacao, situacao == jaInstalado())
         }
     }
 
@@ -636,8 +698,9 @@ classe Instalador {
         retorna so + "-" + arq
     }
 
-    // Baixa os binários pré-compilados (executáveis e bibliotecas dinâmicas) da versão para o alvo atual.
-    instalarBinarios(resolvido: Resolvido, realizacao: texto) {
+    // Baixa os binários pré-compilados (executáveis e bibliotecas dinâmicas) da versão para o alvo atual,
+    // validando o SHA-256 quando informado e evitando downloads repetidos quando o arquivo já está em dia.
+    instalarBinarios(resolvido: Resolvido, realizacao: texto, pacoteJaInstalado: lógico) {
         var arquivos = importar("arquivos")
         var processo = importar("processo")
         var alvo = isto.alvoAtual()
@@ -650,8 +713,9 @@ classe Instalador {
                 continua
             }
             var relativo = ""
+            var nomeComando = ""
             se binario.categoria == "executavel" {
-                var nomeComando = nomeLimpo.substituir("-" + alvo, "")
+                nomeComando = nomeLimpo.substituir("-" + alvo, "")
                 relativo = arquivos.juntarCaminhos(arquivos.juntarCaminhos(diretorioPacotes(), ".bin"), nomeComando)
             } senao {
                 var dirLib = arquivos.juntarCaminhos(arquivos.juntarCaminhos(isto.caminhoPacote(realizacao, resolvido.nome), "lib"), alvo)
@@ -662,14 +726,54 @@ classe Instalador {
                 isto.clones.adicionar("binario " + resolvido.nome + " " + binario.categoria + " " + relativo)
                 continua
             }
+            var esperado: texto = binario.sha256.aparar().minusculo()
+            se arquivos.existe(destino) {
+                var jaEmDia = falso
+                se esperado != "" {
+                    jaEmDia = calcularSha256Arquivo(destino) == esperado
+                } senao {
+                    jaEmDia = pacoteJaInstalado
+                }
+                se jaEmDia {
+                    se binario.categoria == "executavel" {
+                        registrarBinarioInstalado(isto.opcoes.diretorio, resolvido.nome, nomeComando)
+                    }
+                    isto.saida("  " + isto.terminal.marca("=", "2") + isto.terminal.pacote(resolvido.nome, resolvido.pacote.versao) + isto.terminal.tenue(" (" + binario.categoria + " " + alvo + ") já instalado"))
+                    continua
+                }
+            }
             arquivos.criarDiretorio(arquivos.diretorioPai(destino))
-            var codigo: inteiro = processo.executar("curl", ["-fsSL", "-o", destino, binario.urlDownload])
+            var temporario = destino + ".tmp"
+            arquivos.remover(temporario)
+            var codigo: inteiro = processo.executar("curl", ["-fsSL", "-o", temporario, binario.urlDownload])
             se codigo != 0 {
+                arquivos.remover(temporario)
                 isto.saida("  " + isto.terminal.marca("!", "1;33") + " falha ao baixar binário " + nomeLimpo + " de " + binario.urlDownload)
                 continua
             }
-            se binario.categoria == "executavel" e processo.sistemaOperacional() != "windows" e processo.sistemaOperacional() != "win32" {
-                arquivos.definirPermissoes(destino, 493)
+            se esperado != "" {
+                var obtido: texto = calcularSha256Arquivo(temporario)
+                se obtido == "" {
+                    arquivos.remover(temporario)
+                    falhar ErroInstalacao("não foi possível calcular o SHA-256 de " + nomeLimpo)
+                }
+                se obtido != esperado {
+                    arquivos.remover(temporario)
+                    falhar ErroInstalacao("verificação SHA-256 falhou para " + nomeLimpo + ": esperado " + esperado + ", obtido " + obtido)
+                }
+            }
+            se nao arquivos.renomear(temporario, destino) {
+                arquivos.remover(destino)
+                se nao arquivos.renomear(temporario, destino) {
+                    arquivos.remover(temporario)
+                    falhar ErroInstalacao("erro ao salvar binário em " + relativo)
+                }
+            }
+            se binario.categoria == "executavel" {
+                se processo.sistemaOperacional() != "windows" e processo.sistemaOperacional() != "win32" {
+                    arquivos.definirPermissoes(destino, 493)
+                }
+                registrarBinarioInstalado(isto.opcoes.diretorio, resolvido.nome, nomeComando)
             }
             isto.saida("  " + isto.terminal.marca("+", "1;32") + isto.terminal.pacote(resolvido.nome, resolvido.pacote.versao) + isto.terminal.tenue(" (" + binario.categoria + " " + alvo + ") → ") + relativo)
         }

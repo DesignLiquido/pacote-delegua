@@ -2,7 +2,7 @@
 // ".delegua" instalados aqui são JavaScript, e registram os argumentos que recebem.
 importar { Verificador } de "./verificador"
 importar { Cli } de "../fontes/cli"
-importar { ehProgramaValido, encontrarProjeto, listarExecutaveis, encontrarExecutavel, Executavel, ErroExecutavel } de "../fontes/executaveis"
+importar { ehProgramaValido, encontrarProjeto, listarExecutaveis, encontrarExecutavel, encontrarNoPath, gravarAtalhos, registrarBinarioInstalado, Executavel, ErroExecutavel } de "../fontes/executaveis"
 
 var v = Verificador("executaveis")
 var arquivos = importar("arquivos")
@@ -160,6 +160,74 @@ v.igual(erroAoEncontrar(dois, "a"), "a", "o pacote com o nome do comando prevale
 var deldel: Executavel[] = listarExecutaveis(caminhoTeste("dois"), "C:/x/deldel.exe")
 var primeiro: Executavel = deldel[0]
 v.contem(primeiro.programa.substituir("\\", "/"), "pacotes/llvm/a/", "o deldel usa a realização llvm")
+
+// Executáveis nativos já presentes em pacotes/.bin não são sobrescritos por atalhos.
+pacoteTeste("nativos/pacotes/llvm/ferramenta", "ferramenta", "\"cli\": \"prog.delegua\", \"nativo\": \"prog.delegua\", \"atalho\": \"prog.delegua\"")
+escreverTeste("nativos/pacotes/.bin/cli.exe", "BINARIO-EXE")
+escreverTeste("nativos/pacotes/.bin/nativo", "BINARIO-NATIVO")
+escreverTeste("nativos/pacotes/.bin/do-usuario.exe", "USUARIO")
+registrarBinarioInstalado(caminhoTeste("nativos"), "ferramenta", "cli.exe")
+registrarBinarioInstalado(caminhoTeste("nativos"), "ferramenta", "nativo")
+gravarAtalhos(caminhoTeste("nativos"))
+v.igual(lerTeste("nativos/pacotes/.bin/cli.exe"), "BINARIO-EXE", "executável .exe preservado")
+v.verificar(nao arquivos.existe(caminhoTeste("nativos/pacotes/.bin/cli")) e nao arquivos.existe(caminhoTeste("nativos/pacotes/.bin/cli.cmd")), "não cria atalhos quando .exe existe")
+v.igual(lerTeste("nativos/pacotes/.bin/nativo"), "BINARIO-NATIVO", "executável nativo sem extensão preservado")
+v.verificar(nao arquivos.existe(caminhoTeste("nativos/pacotes/.bin/nativo.cmd")), "não cria .cmd quando binário nativo existe")
+v.contem(lerTeste("nativos/pacotes/.bin/atalho"), "pacote executar --diretorio", "atalho criado normalmente quando não há binário nativo")
+v.contem(lerTeste("nativos/pacotes/.bin/atalho.cmd"), "atalho -- %*", "atalho .cmd criado normalmente quando não há binário nativo")
+
+// Descoberta de comandos declarados em compilacao.executaveis e detecção de binarioNativo.
+escreverTeste("nativos/pacotes/llvm/compilado/pacoteca.jsonc", "{\"nome\": \"compilado\", \"versao\": \"1.0.0\", \"realizacoes\": [\"llvm\"], \"compilacao\": {\"executaveis\": {\"comp-cli\": \"prog.delegua\"}}}")
+escreverTeste("nativos/pacotes/llvm/compilado/prog.delegua", "")
+var listaNativos: Executavel[] = listarExecutaveis(caminhoTeste("nativos"), "deldel")
+var execCli: Executavel = encontrarExecutavel(listaNativos, "cli")
+v.contem(execCli.binarioNativo.substituir("\\", "/"), "pacotes/.bin/cli.exe", "binarioNativo detectado para .exe")
+var execNativo: Executavel = encontrarExecutavel(listaNativos, "nativo")
+v.contem(execNativo.binarioNativo.substituir("\\", "/"), "pacotes/.bin/nativo", "binarioNativo detectado para executável sem extensão")
+var execAtalho: Executavel = encontrarExecutavel(listaNativos, "atalho")
+v.igual(execAtalho.binarioNativo, "", "atalho não é tratado como binário nativo")
+var execComp: Executavel = encontrarExecutavel(listaNativos, "comp-cli")
+v.igual(execComp.pacote, "compilado", "comando em compilacao.executaveis descoberto")
+
+// Execução direta de binário nativo via `pacote executar` (mesmo com interpretador inexistente).
+escreverTeste("exec-nativo/pacotes/llvm/eco/pacoteca.jsonc", "{\"nome\": \"eco\", \"versao\": \"1.0.0\", \"realizacoes\": [\"llvm\"], \"compilacao\": {\"executaveis\": {\"eco\": \"prog.delegua\"}}}")
+escreverTeste("exec-nativo/pacotes/llvm/eco/prog.delegua", "")
+arquivos.criarDiretorio(caminhoTeste("exec-nativo/pacotes/.bin"))
+processo.definirVariavelAmbiente("PACOTE_INTERPRETADOR", "interpretador-que-nao-existe")
+var saidaNativoPath = caminhoTeste("exec-nativo/saida-nativo.txt")
+var cliNativo = novaCli("exec-nativo")
+se processo.sistemaOperacional() == "windows" {
+    var nodeExe: texto = encontrarNoPath("node")
+    var ecoExe: texto = caminhoTeste("exec-nativo/pacotes/.bin/eco.exe")
+    v.verificar(processo.executar("node", ["-e", "require('fs').copyFileSync(process.argv[1], process.argv[2])", nodeExe, ecoExe], "") == 0, "copiar node.exe como binário nativo de teste")
+    var scriptNode = "require('fs').writeFileSync(process.argv[1], process.argv.slice(2).join('|'))"
+    v.verificar(cliNativo.executar(["executar", "eco", "-e", scriptNode, "--", saidaNativoPath, "alfa", "beta"]) == 0, "executar binário nativo no Windows: " + cliNativo.textoErros)
+    v.igual(lerTeste("exec-nativo/saida-nativo.txt"), "alfa|beta", "argumentos repassados ao binário nativo")
+} senao {
+    var ecoSh: texto = caminhoTeste("exec-nativo/pacotes/.bin/eco")
+    escreverTeste("exec-nativo/pacotes/.bin/eco", "#!/bin/sh\nprintf '%s|%s' \"$1\" \"$2\" > \"" + saidaNativoPath + "\"\n")
+    arquivos.definirPermissoes(ecoSh, 493)
+    v.verificar(cliNativo.executar(["executar", "eco", "alfa", "beta"]) == 0, "executar binário nativo no Unix: " + cliNativo.textoErros)
+    v.igual(lerTeste("exec-nativo/saida-nativo.txt"), "alfa|beta", "argumentos repassados ao binário nativo")
+}
+
+// Limpeza de binários nativos obsoletos ao atualizar ou remover pacotes (mantendo arquivos do usuário).
+pacoteTeste("nativos/pacotes/llvm/ferramenta", "ferramenta", "\"atalho\": \"prog.delegua\"")
+gravarAtalhos(caminhoTeste("nativos"))
+v.verificar(nao arquivos.existe(caminhoTeste("nativos/pacotes/.bin/cli.exe")), "binário nativo .exe obsoleto removido")
+v.verificar(nao arquivos.existe(caminhoTeste("nativos/pacotes/.bin/nativo")), "binário nativo sem extensão obsoleto removido")
+v.igual(lerTeste("nativos/pacotes/.bin/do-usuario.exe"), "USUARIO", "binário não registrado (do usuário) preservado")
+v.verificar(nao arquivos.existe(caminhoTeste("nativos/pacotes/.bin/.binarios-instalados")), "registro de binários removido quando fica vazio")
+
+// Pacote sem executaveis no manifesto: binário rastreado é mantido enquanto o pacote existe e removido quando o pacote sai.
+escreverTeste("nativos/pacotes/llvm/so-bin/pacoteca.jsonc", "{\"nome\": \"so-bin\", \"versao\": \"1.0.0\", \"realizacoes\": [\"llvm\"]}")
+escreverTeste("nativos/pacotes/.bin/so-bin.exe", "SO-BIN")
+registrarBinarioInstalado(caminhoTeste("nativos"), "so-bin", "so-bin.exe")
+gravarAtalhos(caminhoTeste("nativos"))
+v.verificar(arquivos.existe(caminhoTeste("nativos/pacotes/.bin/so-bin.exe")), "binário de pacote sem executaveis no manifesto mantido enquanto pacote existe")
+arquivos.remover(caminhoTeste("nativos/pacotes/llvm/so-bin"))
+gravarAtalhos(caminhoTeste("nativos"))
+v.verificar(nao arquivos.existe(caminhoTeste("nativos/pacotes/.bin/so-bin.exe")), "binário removido quando o pacote deixa de existir")
 
 arquivos.remover(base)
 v.finalizar()
