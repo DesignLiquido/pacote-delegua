@@ -223,8 +223,13 @@ funcao abrirShell(comando: ComandoShell, projeto: texto): inteiro {
         }
         processo.definirVariavelAmbiente("PATH", diretorioBin(projeto) + separador + atual)
         processo.definirVariavelAmbiente("PACOTE_AMBIENTE", projeto)
+    } senao {
+        processo.definirVariavelAmbiente("PACOTE_SHELL_PROPRIO", "1")
     }
     var codigo: inteiro = processo.executar(comando.programa, comando.argumentos, "")
+    se nao comando.pelasVariaveis {
+        processo.definirVariavelAmbiente("PACOTE_SHELL_PROPRIO", "")
+    }
     se codigo < 0 {
         falhar ErroAmbiente("não foi possível abrir o shell '" + comando.programa + "' (escolha outro com --shell)")
     }

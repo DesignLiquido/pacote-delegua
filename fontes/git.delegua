@@ -301,15 +301,42 @@ classe ClienteGit {
         }
     }
 
+    // Remove um caminho com breves pausas para tolerar travas transitórias no Windows
+    // (ex.: antivírus ou observadores de arquivos do editor logo após o `git clone`).
+    removerComRetentativa(caminho: texto): lógico {
+        var arquivos = importar("arquivos")
+        var tempo = importar("tempo")
+        se arquivos.remover(caminho) {
+            retorna verdadeiro
+        }
+        var esperas: inteiro[] = [50, 100, 200, 400, 800]
+        para cada espera em esperas {
+            tempo.dormir(espera)
+            se arquivos.remover(caminho) {
+                retorna verdadeiro
+            }
+        }
+        retorna falso
+    }
+
     // Troca `destino` (já verificado) por `temporario`.
     substituirDestino(temporario: texto, destino: texto) {
         var arquivos = importar("arquivos")
-        se nao arquivos.remover(destino) {
+        var tempo = importar("tempo")
+        se nao isto.removerComRetentativa(destino) {
             falhar ErroGit("erro ao remover instalação anterior em " + destino)
         }
-        se nao arquivos.renomear(temporario, destino) {
-            falhar ErroGit("erro ao mover a nova instalação para " + destino)
+        se arquivos.renomear(temporario, destino) {
+            retorna
         }
+        var esperas: inteiro[] = [50, 100, 200, 400, 800]
+        para cada espera em esperas {
+            tempo.dormir(espera)
+            se arquivos.renomear(temporario, destino) {
+                retorna
+            }
+        }
+        falhar ErroGit("erro ao mover a nova instalação para " + destino)
     }
 
     // Deixa `destino` com o conteúdo exato de `hashCommit` do repositório e devolve
@@ -340,7 +367,7 @@ classe ClienteGit {
             isto.substituirDestino(temporario, destino)
             isto.obtidos[chave] = arquivos.caminhoAbsoluto(destino)
         } finalmente {
-            arquivos.remover(temporario)
+            isto.removerComRetentativa(temporario)
         }
         retorna instalado()
     }
@@ -432,7 +459,7 @@ classe ClienteGit {
                 isto.substituirDestino(temporario, destino)
             }
         } finalmente {
-            arquivos.remover(temporario)
+            isto.removerComRetentativa(temporario)
         }
         retorna situacao
     }

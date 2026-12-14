@@ -93,7 +93,7 @@ O interpretador é o da variável `PACOTE_INTERPRETADOR`; sem ela, o `deldel`, s
 Com o ambiente ativado, os comandos dos pacotes ficam no PATH do shell, sem o `pacote executar`:
 
 ```sh
-pacote ambiente shell          # abre um shell novo com o ambiente; exit para sair
+pacote ambiente shell          # abre um shell novo com o ambiente; sair (ou exit) para encerrar
 liquido servir
 ```
 

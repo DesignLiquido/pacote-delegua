@@ -13,7 +13,7 @@ importar { ClienteRegistro, ErroRegistro } de "./registro"
 importar { FonteRegistro } de "./resolvedor"
 importar { Instalador, OpcoesInstalacao } de "./instalador"
 importar { Executavel, encontrarProjeto, listarExecutaveis, encontrarExecutavel, executarComandoInstalado, interpretadorPadrao, gravarAtalhos } de "./executaveis"
-importar { escolherShell, codigoAtivar, instrucoesAtivar, ambienteAtivo, comandoShell, abrirShell, ComandoShell } de "./ambiente"
+importar { familiaShell, escolherShell, codigoAtivar, instrucoesAtivar, ambienteAtivo, comandoShell, abrirShell, ComandoShell } de "./ambiente"
 importar { salvarToken, carregarToken, RetornoAutenticacao, abrirNavegador } de "./autenticacao"
 importar { Terminal, terminalSemCores, removerEstilos } de "./terminal"
 importar { urlUltimoLancamentoPadrao, buscarUltimaVersao, versaoDaTag, validarVersao, compararTextosVersao, executavelInstalado, substituirExecutavel } de "./autoatualizacao"
@@ -266,7 +266,7 @@ funcao ajudaComando(comando: texto): texto {
         retorna "Executa um comando de um pacote instalado em pacotes/.\n\nSem argumentos, lista os comandos disponíveis. Os argumentos depois do nome do comando\nsão repassados a ele.\n\nO comando roda no diretório atual, com o interpretador da variável PACOTE_INTERPRETADOR;\nsem ela, com o deldel, se estiver no PATH, e senão com o delegua.\n\nUso:\n  pacote executar [opções] [comando] [argumentos]\n\nOpções:\n  -d, --diretorio <caminho>  projeto onde procurar os pacotes (padrão: diretório atual e seus pais)\n\nExemplos:\n  pacote executar\n  pacote executar liquido servir"
     }
     se comando == "ambiente" {
-        retorna "Põe os comandos dos pacotes instalados (pacotes/.bin) no PATH do shell.\n\nSem subcomando, mostra o projeto, se o ambiente está ativo, os comandos e como ativá-lo.\n\nSubcomandos:\n  ativar  escreve o código que ativa o ambiente, para o shell avaliar\n  shell   abre um shell novo com o ambiente ativado (exit para sair)\n\nNo shell ativado, desativar desfaz o ambiente. O pacote instalar também grava os scripts\npacotes/.bin/ativar (sh, bash, zsh), ativar.ps1 (PowerShell) e ativar.bat (cmd.exe).\n\nUso:\n  pacote ambiente [ativar|shell] [opções]\n\nOpções:\n  -d, --diretorio <caminho>  projeto (padrão: diretório atual e seus pais)\n  -s, --shell <nome>         sh, bash, zsh, powershell, pwsh ou cmd (padrão: o detectado)\n\nExemplos:\n  eval \"$(pacote ambiente ativar)\"\n  pacote ambiente ativar --shell powershell | Out-String | Invoke-Expression\n  pacote ambiente shell"
+        retorna "Põe os comandos dos pacotes instalados (pacotes/.bin) no PATH do shell.\n\nSem subcomando, mostra o projeto, se o ambiente está ativo, os comandos e como ativá-lo.\n\nSubcomandos:\n  ativar  escreve o código que ativa o ambiente, para o shell avaliar\n  shell   abre um shell novo com o ambiente ativado (digite sair ou exit para encerrar)\n\nNo shell ativado, desativar desfaz o ambiente. O pacote instalar também grava os scripts\npacotes/.bin/ativar (sh, bash, zsh), ativar.ps1 (PowerShell) e ativar.bat (cmd.exe).\n\nUso:\n  pacote ambiente [ativar|shell] [opções]\n\nOpções:\n  -d, --diretorio <caminho>  projeto (padrão: diretório atual e seus pais)\n  -s, --shell <nome>         sh, bash, zsh, powershell, pwsh ou cmd (padrão: o detectado)\n\nExemplos:\n  eval \"$(pacote ambiente ativar)\"\n  pacote ambiente ativar --shell powershell | Out-String | Invoke-Expression\n  pacote ambiente shell"
     }
     se comando == "buscar" {
         retorna "Lista pacotes disponíveis no registro pacoteca.\n\nSem argumentos, lista todos os pacotes. Com --realizacao, filtra por realização.\n\nUso:\n  pacote buscar [opções]\n\nOpções:\n  -r, --realizacao <nome>  filtrar por realização: node, llvm ou cgd\n\nExemplos:\n  pacote buscar\n  pacote buscar --realizacao node\n  pacote buscar --realizacao llvm"
@@ -619,7 +619,11 @@ classe Cli {
                 isto.erro("Aviso: o ambiente deste projeto já está ativo; abrindo outro shell.")
             }
             var comando: ComandoShell = comandoShell(shell, projeto)
-            isto.saida(isto.terminal.sucesso("Ambiente de " + isto.terminal.nome(projeto) + " ativo em um novo " + shell + ". Use exit para sair."))
+            var comandoSair: texto = "exit"
+            se familiaShell(shell) != "sh" {
+                comandoSair = "sair"
+            }
+            isto.saida(isto.terminal.sucesso("Ambiente de " + isto.terminal.nome(projeto) + " ativo em um novo " + shell + ". Digite " + isto.terminal.ciano(comandoSair) + " para encerrar."))
             isto.codigoExecutado = abrirShell(comando, projeto)
             retorna
         }
