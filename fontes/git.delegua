@@ -143,10 +143,11 @@ classe ClienteGit {
         retorna processo.ultimoCodigoSaida() == 0
     }
 
-    // Indica se a árvore de trabalho não tem alterações, inclusive arquivos novos.
+    // Indica se a árvore de trabalho não tem alterações, inclusive arquivos novos
+    // (ignora `lib/`, onde o próprio `pacote` grava as bibliotecas dinâmicas baixadas).
     arvoreLimpa(diretorio: texto): lógico {
         var processo = importar("processo")
-        var estado = isto.capturar(["status", "--porcelain"], diretorio)
+        var estado = isto.capturar(["status", "--porcelain", "--", ".", ":(exclude)lib"], diretorio)
         retorna processo.ultimoCodigoSaida() == 0 e estado == ""
     }
 
