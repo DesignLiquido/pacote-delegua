@@ -38,7 +38,7 @@ funcao lerTeste(relativo: texto): texto {
 
 funcao pacoteTeste(relativo: texto, nome: texto, executaveis: texto) {
     escreverTeste(relativo + "/pacoteca.jsonc", "{\n  // pacote de teste\n  \"nome\": \"" + nome + "\", \"versao\": \"1.0.0\", \"realizacoes\": [\"node\", \"llvm\"],\n  \"executaveis\": {" + executaveis + "}\n}")
-    escreverTeste(relativo + "/prog.delegua", "require('fs').writeFileSync(require('path').join(__dirname, 'saida.txt'), process.argv.slice(2).join('|'));\nprocess.exit(process.argv.includes('falhe') ? 7 : 0);\n")
+    escreverTeste(relativo + "/prog.delegua", "require('fs').writeFileSync(require('path').join(__dirname, 'saida.txt'), process.argv.slice(2).join('|'));\nprocess.exit(process.argv.includes('ctrlc') ? 0xC000013A : (process.argv.includes('falhe') ? 7 : 0));\n")
 }
 
 funcao novaCli(projeto: texto): Cli {
@@ -117,6 +117,12 @@ v.igual(lerTeste("app/pacotes/node/ferramenta/saida.txt"), "--|um|--help|-x|--a=
 v.verificar(cli.executar(["executar", "outro", "--", "x"]) == 0, "segundo comando do pacote")
 v.igual(lerTeste("app/pacotes/node/ferramenta/saida.txt"), "--|x", "o -- depois do comando é opcional")
 v.verificar(cli.executar(["executar", "ferramenta", "falhe"]) == 7, "código de saída do comando")
+se processo.sistemaOperacional() == "windows" {
+    var cliCtrlC = novaCli("app")
+    var codigoCtrlC: inteiro = cliCtrlC.executar(["executar", "ferramenta", "ctrlc"])
+    v.verificar(codigoCtrlC == 130 ou codigoCtrlC == -1073741510, "Ctrl+C no Windows devolve 130 ou STATUS_CONTROL_C_EXIT")
+    v.igual(cliCtrlC.textoErros, "", "Ctrl+C no Windows não emite erro de interpretador")
+}
 v.verificar(cli.executar(["executar", "ferramenta"]) == 0, "código de saída volta a 0")
 v.verificar(nao arquivos.existe(caminhoTeste("app/pacotes/llvm/ferramenta/saida.txt")), "usa a realização do interpretador")
 

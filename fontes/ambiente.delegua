@@ -230,7 +230,7 @@ funcao abrirShell(comando: ComandoShell, projeto: texto): inteiro {
     se nao comando.pelasVariaveis {
         processo.definirVariavelAmbiente("PACOTE_SHELL_PROPRIO", "")
     }
-    se codigo < 0 {
+    se codigo == -1 {
         falhar ErroAmbiente("não foi possível abrir o shell '" + comando.programa + "' (escolha outro com --shell)")
     }
     retorna codigo

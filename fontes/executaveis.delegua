@@ -238,7 +238,7 @@ funcao executarComandoInstalado(executavel: Executavel, interpretador: texto, ar
     var processo = importar("processo")
     se executavel.binarioNativo != "" e arquivos.existe(executavel.binarioNativo) {
         var codigoNativo: inteiro = processo.executar(executavel.binarioNativo, argumentos, "")
-        se codigoNativo < 0 {
+        se codigoNativo == -1 {
             falhar ErroExecutavel("não foi possível executar o binário nativo '" + executavel.binarioNativo + "'")
         }
         retorna codigoNativo
@@ -251,7 +251,7 @@ funcao executarComandoInstalado(executavel: Executavel, interpretador: texto, ar
         completos.adicionar(argumento)
     }
     var codigo: inteiro = processo.executar(interpretador, completos, "")
-    se codigo < 0 {
+    se codigo == -1 {
         falhar ErroExecutavel("não foi possível executar o interpretador '" + interpretador + "' (instale o deldel ou o delegua, ou defina PACOTE_INTERPRETADOR)")
     }
     retorna codigo
